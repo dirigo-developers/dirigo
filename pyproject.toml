@@ -30,6 +30,10 @@ dependencies = [
 ]
 urls = {"Homepage" = "https://github.com/dirigo-developers/dirigo"}
 
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["dirigo*"]
+
 [project.scripts]
 dirigo-init = "dirigo.init:main"
 
