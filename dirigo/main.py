@@ -1,17 +1,17 @@
-from typing import TYPE_CHECKING, Optional, Literal, Any, overload
-from functools import lru_cache
 import importlib.metadata as im
+from functools import lru_cache
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, Literal, Optional, overload
 
 from dirigo import io
 from dirigo.components.hardware import Hardware
 from dirigo.sw_interfaces.display import DisplayPixelFormat
 
 if TYPE_CHECKING:
-    from dirigo.sw_interfaces import Acquisition, Processor, Display, Writer
-    from dirigo.sw_interfaces.acquisition import AcquisitionSpec, Loader
-    from dirigo.plugins.processors import RollingAverageProcessor
     from dirigo.plugins.displays import FrameDisplay
+    from dirigo.plugins.processors import RollingAverageProcessor
+    from dirigo.sw_interfaces import Acquisition, Display, Processor, Writer
+    from dirigo.sw_interfaces.acquisition import AcquisitionSpec, Loader
 
 
 class PluginError(RuntimeError): ...

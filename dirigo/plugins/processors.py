@@ -20,28 +20,30 @@ from dirigo.plugins.acquisitions import (
 
 TWO_PI = 2 * np.pi
 
-uint8_3d_readonly   = types.Array(types.uint8, 3, 'C', readonly=True)
-int8_3d_readonly   = types.Array(types.int8, 3, 'C', readonly=True)
-int16_3d_readonly  = types.Array(types.int16, 3, 'C', readonly=True)
+uint8_3d_readonly = types.Array(types.uint8, 3, 'C', readonly=True)
+int8_3d_readonly = types.Array(types.int8, 3, 'C', readonly=True)
+int16_3d_readonly = types.Array(types.int16, 3, 'C', readonly=True)
 uint16_3d_readonly = types.Array(types.uint16, 3, 'C', readonly=True)
 
 # ---------- Raster Frame Processor ----------
 sigs = [
-    #buffer_data         invert_mask  offset    bit_shift  gradient     resampled (out)  start_indices  nsamples_to_sum
-    (int8_3d_readonly,   int16[:],    int16[:], int32,     float32[:],  int16[:,:,:],   int32[:,:],    int32[:,:]),
-    (uint8_3d_readonly,  int16[:],    int16[:], int32,     float32[:],  int16[:,:,:],   int32[:,:],    int32[:,:]),
-    (int16_3d_readonly,  int16[:],    int16[:], int32,     float32[:],  int16[:,:,:],   int32[:,:],    int32[:,:]),
-    (uint16_3d_readonly, int16[:],    int16[:], int32,     float32[:],  int16[:,:,:],   int32[:,:],    int32[:,:])
+    #buffer_data         invert_mask  offset    bit_shift  gradient       resampled (out) start_indices  nsamples_to_sum
+    (int8_3d_readonly,   int16[:],    int16[:], int32,     float32[:,:],  int16[:,:,:],   int32[:,:],    int32[:,:]),
+    (uint8_3d_readonly,  int16[:],    int16[:], int32,     float32[:,:],  int16[:,:,:],   int32[:,:],    int32[:,:]),
+    (int16_3d_readonly,  int16[:],    int16[:], int32,     float32[:,:],  int16[:,:,:],   int32[:,:],    int32[:,:]),
+    (uint16_3d_readonly, int16[:],    int16[:], int32,     float32[:,:],  int16[:,:,:],   int32[:,:],    int32[:,:])
 ]
 @njit(sigs, parallel=True, fastmath=True, nogil=True, cache=True)
-def resample_kernel(raw_data: np.ndarray, 
-                    invert_mask: np.ndarray,
-                    offset: np.ndarray,
-                    bit_shift: int,
-                    gradient: np.ndarray, 
-                    resampled: np.ndarray, 
-                    start_indices: np.ndarray, 
-                    nsamples_to_sum: np.ndarray):
+def resample_kernel(
+    raw_data: np.ndarray, 
+    invert_mask: np.ndarray,
+    offset: np.ndarray,
+    bit_shift: int,
+    gradient_correction: np.ndarray, 
+    resampled: np.ndarray, 
+    start_indices: np.ndarray, 
+    nsamples_to_sum: np.ndarray
+) -> None:
     """
     buffer_data shape: (Nrecords, Nsamples, Nchannels)
     dewarped shape:    (Ns, Nf, Nc)
@@ -55,12 +57,17 @@ def resample_kernel(raw_data: np.ndarray,
     # Nc_in may not be the same as Nc_out if there's a empty byte (e.g. BGRX format)
     Ndirections = start_indices.shape[0]
 
-    # Clamp start_indices to [0, Nsamples); calculate final scaling factor
-    scaling_factor = np.zeros_like(start_indices, np.float32)
+    # Clamp start_indices to [0, Nsamples)
+    # Calculate final scaling factor
+    scaling = np.zeros((start_indices.shape[0], start_indices.shape[1], Nc_in), np.float32)
     for d in prange(Ndirections):
         for fi in prange(Nf):
-            start_indices[d, fi] = min(max(start_indices[d, fi], 0), Nsamples-1)
-            scaling_factor[d, fi] = bit_shift * gradient[fi] / nsamples_to_sum[d, fi]
+            for c in range(Nc_in):
+                start_indices[d, fi] = min(max(start_indices[d, fi], 0), Nsamples-1)
+                scaling[d, fi, c] = (
+                    invert_mask[c] * bit_shift * gradient_correction[fi, c] \
+                    / nsamples_to_sum[d, fi]
+                )
     
     # Main loop over slow-axis pixels
     for si in prange(Ns): 
@@ -71,20 +78,20 @@ def resample_kernel(raw_data: np.ndarray,
         # Loop over fast-axis pixels
         for fi in range(Nf): 
             Nsum    = nsamples_to_sum[fwd_rvs, fi]
-            sf      = scaling_factor[fwd_rvs, fi]
+            # sf      = scaling_factor[fwd_rvs, fi]
             start   = start_indices[fwd_rvs, fi]
 
-            tmp_values = np.zeros(Nc_out, dtype=np.int32)
+            tmp = np.zeros(Nc_out, dtype=np.int32)
 
             # Step through the raw samples
             end = start + (Nsum * stride)
             for sample in range(start, end, stride):
                 for c in range(Nc_out):
-                    tmp_values[c] += raw_data[ri, sample, c] - offset[c]
+                    tmp[c] += raw_data[ri, sample, c] - offset[c]
 
-            # Store the average back into resampled
+            # Store the scaled sum back into resampled
             for c in range(Nc_out):
-                resampled[si, fi, c] = invert_mask[c] * (sf * tmp_values[c]) 
+                resampled[si, fi, c] = scaling[fwd_rvs, fi, c] * tmp[c]
 
 
 sigs = [
@@ -94,16 +101,20 @@ sigs = [
     (int16_3d_readonly,  int64,         float32,             float32[:,:])
 ]
 @njit(sigs, nogil=True, parallel=True, fastmath=True, cache=True)
-def crop_bidi_data(data: np.ndarray,
-                   trigger_delay: int,
-                   samples_per_period: float, # exact number of samples per fast axis period (can be noninteger)
-                   cropped: np.ndarray):
-    """
-    Select ranges, flips the reverse scan, and converts to float32 for phase
-    correlation.
-    """
-    subtract_mean = True # Testing
+def crop_bidi_data(
+    data: np.ndarray,
+    trigger_delay: int,
+    samples_per_period: float, # exact number of samples per fast axis period
+    cropped: np.ndarray
+) -> float:
+    """Crop bidirectional traces for phase correlation.
 
+    Sum channels into the float32 `cropped` array, writing forward traces to
+    even rows and flipped reverse traces to odd rows in the same scan direction.
+
+    Return the crop rounding offset in samples to subtract from the measured
+    forward-minus-reverse lag.
+    """
     lines_per_frame = cropped.shape[0]
     n = cropped.shape[1]
     r = n / 2
@@ -116,7 +127,7 @@ def crop_bidi_data(data: np.ndarray,
     fwd_start = round(fwd_start_exact)
     rvs_end   = round(rvs_end_exact)
 
-    bias = (fwd_start_exact-fwd_start) - (rvs_end_exact-rvs_end)
+    crop_rounding_offset = (fwd_start_exact-fwd_start) + (rvs_end_exact-rvs_end)
 
     for rec in prange(lines_per_frame//2):
         for i in range(n):
@@ -127,7 +138,7 @@ def crop_bidi_data(data: np.ndarray,
             cropped[2*rec, i]   = temp0
             cropped[2*rec+1, i] = temp1
 
-    return bias
+    return crop_rounding_offset
 
 @njit(
     complex64[:](complex64[:,:]),
@@ -195,6 +206,11 @@ class RasterFrameProcessor(Processor[Acquisition]):
             [c.inverted for c in digitizer_profile.channels], dtype=dt
         ) + 1
 
+        gradient = runtime_info.line_gradient.sample(self._spec.pixels_per_line)
+        if (gradient.shape[1] == 1) and (n_channels > 1):
+            gradient = np.tile(gradient, reps=(1,n_channels))
+        self._gradient_correction = (1 / gradient).astype(np.float32)
+
         self._auto_background_estimate: bool = auto_background
         self.signal_offset = np.zeros(n_channels, dtype=dt)
 
@@ -228,22 +244,12 @@ class RasterFrameProcessor(Processor[Acquisition]):
                 lines_per_frame = self.processed_shape[0]
                 n = 2**int(np.log2(self.samples_per_period/2 - 2*self._fixed_trigger_delay))
                 self._cropped = np.zeros((lines_per_frame, n), dtype=np.float32) # preallocate
+            else:
+                self._cropped = None
 
         self._scaling_factor = 2 ** (
             self._bits_precision - runtime_info.digitizer_bit_depth
         )
-
-        # Try loading gradient calibration
-        try:
-            if hasattr(self._spec, "frame_height"):
-                raise Exception
-            else: # line acquisition
-                self._gradient = io.load_line_gradient_calibration(
-                    line_width = self._spec.line_width,
-                    pixel_size = self._spec.pixel_size
-                )
-        except:
-            self._gradient = np.ones((self._spec.pixels_per_line,), np.float32)
 
         self._lags = np.full(shape=(10,), fill_value=np.nan, dtype=np.float32) # to track bidi phase alignment
         self._lag_counter = 0
@@ -277,12 +283,11 @@ class RasterFrameProcessor(Processor[Acquisition]):
             # Estimate scanner frequency from timestamps
             avg_trig_period = np.mean(np.diff(acq_product.timestamps))
             self._fast_scanner_frequency = 1 / avg_trig_period
-            print(self._fast_scanner_frequency)
 
         # Estimate lag from bidi data (not need in uni-directional)
         if self._spec.bidirectional_scanning:
             lag = self.measure_relative_lag(acq_product.data)
-            if lag is not np.nan:
+            if not np.isnan(lag):
                 p = self._lag_counter % len(self._lags)
                 self._lags[p] = lag
                 self._lag_counter += 1
@@ -290,18 +295,19 @@ class RasterFrameProcessor(Processor[Acquisition]):
 
         # Update resampling start indices--these can change a bit if the scanner frequency drifts
         start_indices = self.calculate_start_indices(self._trigger_error) - self._fixed_trigger_delay
+        print(start_indices[0,0])
         nsamples_to_sum = np.abs(np.diff(start_indices, axis=1))
 
         with timer("resample_kernel"):
             resample_kernel(
-                raw_data        = acq_product.data, 
-                invert_mask     = self._invert_mask,
-                offset          = self.signal_offset,
-                bit_shift       = self._scaling_factor,
-                gradient        = self._gradient,
-                resampled       = processed.data,
-                start_indices   = start_indices, 
-                nsamples_to_sum = nsamples_to_sum
+                raw_data=acq_product.data, 
+                invert_mask=self._invert_mask,
+                offset=self.signal_offset,
+                bit_shift=self._scaling_factor,
+                gradient_correction=self._gradient_correction,
+                resampled=processed.data,
+                start_indices=start_indices, 
+                nsamples_to_sum=nsamples_to_sum
             )
         processed.timestamps = acq_product.timestamps
         processed.positions = acq_product.positions
@@ -318,9 +324,9 @@ class RasterFrameProcessor(Processor[Acquisition]):
         return processed
 
     @cached_property
-    def _temporal_edges(self):
-        # Set up an array with the SPATIAL edges of pixels--we will bin
-        # samples into the pixel edges.
+    def _temporal_edges(self) -> np.ndarray:
+        """Pixel edges in time for a normalized scan period, 0.0-1.0"""
+
         ldc = self._spec.line_duty_cycle
 
         if 'resonant' in self._acquisition.system_config.fast_raster_scanner['type'].lower():
@@ -329,7 +335,8 @@ class RasterFrameProcessor(Processor[Acquisition]):
             # than the recorded input interval to preserve resampling margin.
             field_limit = np.sin(np.pi / 2.0 * ldc)
 
-            # Uniform output-image edges, x.
+            # Uniformly-spaced output image edges: x 
+            # Actual scan coordinate: u
             x_edges = np.linspace(
                 field_limit,
                 -field_limit,
@@ -339,8 +346,8 @@ class RasterFrameProcessor(Processor[Acquisition]):
 
             # Calibration convention:
             #
+            #     dx/du = c0 + c2*u**2          c0: mag, c2: distortion
             #     x(u)  = c0*u + (c2/3)*u**3
-            #     dx/du = c0 + c2*u**2
             #
             c0 = float(self._acquisition.runtime_info.line_distortion.magnification)
             c2 = float(self._acquisition.runtime_info.line_distortion.distortion)
@@ -453,29 +460,22 @@ class RasterFrameProcessor(Processor[Acquisition]):
         lines.
         """
         PHASE_MAX = 100
-        THRESH = 20
 
-        if not hasattr(self, "_cropped"):
-            # Allocate a cropping buffer for bidi acquisitions
-            lines_per_frame = self.processed_shape[0]
-            n = 2**int(np.log2(self.samples_per_period/2 - 2*self._fixed_trigger_delay))
-            self._cropped = np.zeros((lines_per_frame, n), dtype=np.float32)
+        if self._cropped is None:
+            raise RuntimeError("RasterFrameProcessor expected an ndarray as ._cropped")
 
-        bias = crop_bidi_data(
+        crop_rounding_offset = crop_bidi_data(
             data                = data, 
             trigger_delay       = self._fixed_trigger_delay, 
             samples_per_period  = self.samples_per_period,
             cropped             = self._cropped
         )
-        # if np.mean(self._cropped) - np.sum(self.signal_offset) < THRESH:
-        #     return np.nan
 
         F = fft.rfft(self._cropped, axis=1, workers=4)
         xps = compute_cross_power_spectrum(F)
 
         n = self._cropped.shape[1] * upsample_factor
         corr = np.abs(fft.irfft(xps, n))
-        corr[0] = 0 # testing
 
         max_index = float(np.argmax(corr))
         if max_index > (n//2):  # Handle wrap-around for negative shifts
@@ -485,8 +485,7 @@ class RasterFrameProcessor(Processor[Acquisition]):
         # if phase is outside the pre-determined range, then return NaN (indeterminate)
         # if abs(shift) > PHASE_MAX * upsample_factor * 2:
         #     return np.nan
-        print("LAG:", lag, "BIAS:", bias)
-        return lag + bias # or minus bias?
+        return lag - crop_rounding_offset
     
     def calibrated_trigger_delay(self, scanner_amplitude: units.Angle) -> float:
         ampls, freqs, phases = io.load_scanner_calibration()

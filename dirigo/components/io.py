@@ -1,17 +1,14 @@
-from pathlib import Path
-import tomllib
 import csv
-from typing import Any
-from functools import cached_property
-from types import MappingProxyType
+import tomllib
 from copy import deepcopy
+from pathlib import Path
+from types import MappingProxyType
+from typing import Any
 
 import numpy as np
 import platformdirs as pd
 
 from dirigo.components import units
-#from dirigo.plugins.acquisitions import LineDistortion
-
 
 
 def config_path() -> Path:
@@ -55,9 +52,9 @@ def load_scanner_calibration(
 def load_line_distortion_calibration(
         line_width: units.Position,
         name: str = "raster"
-    ):
+    ) -> tuple[float, float]:
 
-    file_path = config_path() / "optics" / f"{name}_distortion_calibration.csv"
+    file_path = config_path() / "optics" / f"{name}_line_distortion_calibration.csv"
     data = np.loadtxt(file_path, delimiter=',', dtype=np.float64, skiprows=1, ndmin=2)
     amplitudes = data[:,0]
     coefs = data[:,1:]
@@ -150,34 +147,36 @@ def load_signal_offset(
 
 def load_line_gradient_calibration(
         line_width: units.Position,
-        pixel_size: units.Position,
-        path: Path = config_path() / "optics/line_gradient.csv"
-    ):
-    """Returns a function to correct intensity vignetting."""
+        name: str = "raster"
+    ) -> tuple:
+    """
+    Returns polynomial coefficients describing the intensity gradient across the line.
+    """
+    file_path = config_path() / "optics" / f"{name}_line_gradient_calibration.csv"
 
-    entries = np.loadtxt(
-        fname       = path, 
-        delimiter   = ',',
-        dtype       = np.float64, 
-        skiprows    = 1, 
-    )
+    data = np.loadtxt(file_path, delimiter=',', dtype=np.float64, skiprows=1, ndmin=2)
+    candidate_line_widths = data[:,0]
 
-    x = entries[:,0]
-    if abs(line_width - (x[-1] - x[0])) / line_width > 0.01:
-        raise RuntimeError("Line gradient calibrated on different line size.")
-    print(abs(pixel_size - (x[1] - x[0])))
-    if abs(pixel_size - (x[1] - x[0])) / pixel_size > 0.01:
-        raise RuntimeError("Line gradient calibrated on different pixel size.")
-        # one could interpolate here probably TODO
-    
-    n_x, n_c = entries.shape
-    n_c -= 1 # -1 to account for x axis label
-    correction = np.zeros((n_x,n_c), dtype=np.float32)
-    for c in range(n_c):
-        y = entries[:,c+1]
-        correction[:,c] = 1 / y
+    assert ((data.shape[1] - 1) % 5) == 0
+    Nc = (data.shape[1] - 1) // 5
 
-    return np.average(correction,axis=1)
+    def extract_coeff(k) -> float | tuple[float, ...]:
+        s = 1 + Nc*k
+        d = data[i, s:(s+Nc)]
+        if d.size == 1:
+            return float(d)
+        else:
+            return tuple(float(e) for e in d)
+
+    for i, candidate in enumerate(candidate_line_widths):
+        if np.isclose(candidate, float(line_width), rtol=1e-3):
+            c0 = extract_coeff(0)
+            c1 = extract_coeff(1)
+            c2 = extract_coeff(2)
+            c3 = extract_coeff(3)
+            c4 = extract_coeff(4)
+            return (c0,c1,c2,c3,c4)
+    raise RuntimeError("Could not find matching line width calibration")
 
         
 _CONFIG_KEYS = (
@@ -257,6 +256,4 @@ class SystemConfig:
     def raw(self) -> dict[str, dict[str, Any]]:
         # original TOML mapping (no None entries; missing keys absent)
         return self._raw
-    
-if __name__ == "__main__":
-    load_line_gradient_calibration(units.Position("1 mm"), units.Position("1 um"))
+

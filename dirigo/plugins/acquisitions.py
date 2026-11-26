@@ -1,31 +1,42 @@
-from pathlib import Path
-import threading, math, time
-from typing import Type
-from functools import cached_property
-from dataclasses import dataclass, field, asdict
+import math
+import threading
+import time
+from dataclasses import asdict, dataclass, field
 from enum import Enum
+from functools import cached_property
+from pathlib import Path
 
-from platformdirs import user_config_dir
 import numpy as np
+from platformdirs import user_config_dir
 
-from dirigo.components import units, io
-from dirigo.components.profiling import timer
+from dirigo.components import io, units
 from dirigo.components.hardware import NotConfiguredError
-from dirigo.hw_interfaces.hw_interface import NoBuffers
-from dirigo.sw_interfaces.acquisition import Acquisition, AcquisitionSpec, AcquisitionProduct
-from dirigo.hw_interfaces.detector import DetectorSet, Detector
-from dirigo.hw_interfaces.digitizer import (
-    Digitizer, DigitizerProfile, AuxiliaryIOMode, StreamingMode,
-)
-from dirigo.hw_interfaces.scanner import (Waveforms,
-    FastRasterScanner, SlowRasterScanner, GalvoScanner, ResonantScanner,
-    ObjectiveZScanner
-)
+from dirigo.components.profiling import timer
 from dirigo.hw_interfaces.camera import LineCamera, TriggerModes
-from dirigo.hw_interfaces.illuminator import Illuminator
+from dirigo.hw_interfaces.detector import Detector, DetectorSet
+from dirigo.hw_interfaces.digitizer import (
+    AuxiliaryIOMode,
+    Digitizer,
+    DigitizerProfile,
+    StreamingMode,
+)
 from dirigo.hw_interfaces.encoder import MultiAxisLinearEncoder
+from dirigo.hw_interfaces.hw_interface import NoBuffers
+from dirigo.hw_interfaces.illuminator import Illuminator
+from dirigo.hw_interfaces.scanner import (
+    FastRasterScanner,
+    GalvoScanner,
+    ObjectiveZScanner,
+    ResonantScanner,
+    SlowRasterScanner,
+    Waveforms,
+)
 from dirigo.hw_interfaces.stage import MultiAxisStage
-
+from dirigo.sw_interfaces.acquisition import (
+    Acquisition,
+    AcquisitionProduct,
+    AcquisitionSpec,
+)
 
 TWO_PI = 2 * math.pi 
 
@@ -54,6 +65,28 @@ class LineDistortion:
     distortion: float = 0.0
 
 
+@dataclass
+class LineGradient:
+    """4-deg polynomial approximation for the line gradient across the field."""
+    c0: float | tuple = 1.0
+    c1: float | tuple = 0.0
+    c2: float | tuple = 0.0
+    c3: float | tuple = 0.0
+    c4: float | tuple = 0.0
+
+    def sample(self, n: int) -> np.ndarray:
+        x = np.linspace(-1, 1, n)
+        x = x[:, np.newaxis]
+        return self.c0 + self.c1*x + self.c2*x**2 + self.c3*x**3 + self.c4*x**4
+
+    @property
+    def _nchannels(self) -> int:
+        if isinstance(self.c0, tuple):
+            return len(self.c0)
+        else:
+            return 1
+
+
 # ---------- Runtime objects ----------
 @dataclass
 class LineAcquisitionRuntimeInfo:
@@ -66,20 +99,28 @@ class LineAcquisitionRuntimeInfo:
     digitizer_trigger_offset: int
     n_channels: int
     stage_scanner_angle: units.Angle = units.Angle(0)
-    line_distortion: LineDistortion = field(
-        default_factory=LineDistortion
-    )
+    line_distortion: LineDistortion = field(default_factory=LineDistortion)
+    line_gradient: LineGradient = field(default_factory=LineGradient)
 
     @classmethod
     def from_acquisition(cls, acquisition: "LineAcquisition"):
         try:
-            mag, distortion = io.load_line_distortion_calibration(
+            mag, distort = io.load_line_distortion_calibration(
                 line_width=acquisition.spec.line_width,
                 name="raster"
             )
+            line_distortion = LineDistortion(mag, distort)
         except:
-            mag = 1.0
-            distortion = 0.0
+            line_distortion = LineDistortion()
+
+        try:
+            coeffs = io.load_line_gradient_calibration(
+                line_width=acquisition.spec.line_width,
+                name="raster"
+            )
+            line_gradient = LineGradient(*coeffs)
+        except:
+            line_gradient = LineGradient()
         
         return cls(
             line_rate=acquisition.hw.fast_raster_scanner.frequency,
@@ -88,12 +129,24 @@ class LineAcquisitionRuntimeInfo:
             digitizer_trigger_offset=acquisition.hw.digitizer.acquire.trigger_delay,
             n_channels=sum([c.enabled for c in acquisition.hw.digitizer.channels]),
             stage_scanner_angle=acquisition.hw.laser_scanning_optics.stage_scanner_angle,
-            line_distortion=LineDistortion(mag, distortion)
+            line_distortion=line_distortion,
+            line_gradient=line_gradient,
         )
     
     @classmethod
     def from_dict(cls, d: dict):
         distortion: dict = d.get("line_distortion", {})
+        line_gradient: dict | None = d.get("line_gradient", None)
+        if line_gradient is None:
+            line_gradient = LineGradient()
+        else:
+            line_gradient = LineGradient(
+                c0=line_gradient.get("c0"),
+                c1=line_gradient.get("c1"),
+                c2=line_gradient.get("c2"),
+                c3=line_gradient.get("c3"),
+                c4=line_gradient.get("c4"),
+            )
 
         return cls(
             line_rate=units.Frequency(d['line_rate']),
@@ -106,6 +159,7 @@ class LineAcquisitionRuntimeInfo:
                 magnification=float(distortion.get("magnification", 1.0)),
                 distortion=float(distortion.get("distortion", 0.0)),
             ),
+            line_gradient=line_gradient,
         )
     
     def to_dict(self) -> dict:
@@ -195,7 +249,7 @@ class SampleAcquisition(Acquisition):
     """
     required_resources = [Digitizer,]
     spec_location = io.config_path() / "acquisition/sample"
-    Spec: Type[SampleAcquisitionSpec] = SampleAcquisitionSpec
+    Spec: type[SampleAcquisitionSpec] = SampleAcquisitionSpec
 
     def __init__(self, hw, system_config, spec, 
                  thread_name: str = "Sample acquisition"):
@@ -467,7 +521,7 @@ class LineAcquisition(SampleAcquisition):
     required_resources = [Digitizer, DetectorSet, FastRasterScanner]
     optional_resources = [MultiAxisStage, ObjectiveZScanner]
     spec_location = Path(user_config_dir("Dirigo")) / "acquisition/line"
-    Spec: Type[LineAcquisitionSpec] = LineAcquisitionSpec
+    Spec: type[LineAcquisitionSpec] = LineAcquisitionSpec
     
     def __init__(self, hw, system_config, spec,
                  thread_name: str = "Line acquisition"):
@@ -878,7 +932,7 @@ class FrameAcquisition(LineAcquisition):
     required_resources = [Digitizer, DetectorSet, FastRasterScanner, SlowRasterScanner]
     optional_resources = [MultiAxisStage, ObjectiveZScanner]
     spec_location = Path(user_config_dir("Dirigo")) / "acquisition/frame"
-    Spec: Type[FrameAcquisitionSpec] = FrameAcquisitionSpec
+    Spec: type[FrameAcquisitionSpec] = FrameAcquisitionSpec
 
     def __init__(self, hw, system_config, spec: FrameAcquisitionSpec, 
                  thread_name: str = "Frame Acquisition"):
@@ -1008,7 +1062,7 @@ class StackAcquisition(Acquisition):
     required_resources = [Digitizer, FastRasterScanner, SlowRasterScanner, ObjectiveZScanner]
     optional_resources = [MultiAxisStage,]
     spec_location = Path(user_config_dir("Dirigo")) / "acquisition/stack"
-    Spec: Type[StackAcquisitionSpec] = StackAcquisitionSpec
+    Spec: type[StackAcquisitionSpec] = StackAcquisitionSpec
 
     def __init__(self, hw, system_config, spec):
         super().__init__(hw, system_config, spec)
@@ -1058,7 +1112,7 @@ class StackAcquisition(Acquisition):
 
 class StepAndHoldStackAcquisition(StackAcquisition):
     """Step during a sacrificial-frame period, then hold and save frames."""
-    Spec: Type[StepAndHoldStackSpec] = StepAndHoldStackSpec
+    Spec: type[StepAndHoldStackSpec] = StepAndHoldStackSpec
 
     def __init__(self, hw, system_config, spec):
         super().__init__(hw, system_config, spec)
@@ -1129,7 +1183,7 @@ class ContinuousStackAcquisition(StackAcquisition):
     Frames are published in volume-major order. Between volumes, frames
     acquired during flyback and backlash take-up are discarded.
     """
-    Spec: Type[ContinuousStackSpec] = ContinuousStackSpec
+    Spec: type[ContinuousStackSpec] = ContinuousStackSpec
 
     def __init__(self, hw, system_config, spec):
         super().__init__(hw, system_config, spec)

@@ -1,18 +1,23 @@
+import struct
 from pathlib import Path
-import json, struct
-from typing import Type
 
-import tifffile
 import numpy as np
+import tifffile
 
-from dirigo.sw_interfaces.acquisition import Loader
-from dirigo.plugins.writers import (
-    read_system_config, read_acquisition_spec, read_runtime_info,
-    read_digitizer_profile, read_positions, read_timestamps,
-    read_sequence_indices, read_strip_indices, read_depth_indices, read_volume_indices
-)
 from dirigo.plugins.acquisitions import FrameAcquisitionSpec, LineCameraAcquisitionSpec
-
+from dirigo.plugins.writers import (
+    read_acquisition_spec,
+    read_depth_indices,
+    read_digitizer_profile,
+    read_positions,
+    read_runtime_info,
+    read_sequence_indices,
+    read_strip_indices,
+    read_system_config,
+    read_timestamps,
+    read_volume_indices,
+)
+from dirigo.sw_interfaces.acquisition import Loader
 
 
 def deserialize_float64_list(blob: bytes):
@@ -41,7 +46,7 @@ class RawRasterFrameLoader(Loader):
         file_path: str | Path, 
         strips: int | list[int] | None = None,
         depths: int | list[int] | None = None,
-        spec_class: Type[FrameAcquisitionSpec] = FrameAcquisitionSpec
+        spec_class: type[FrameAcquisitionSpec] = FrameAcquisitionSpec
     ):
         super().__init__(file_path, thread_name="Raster Frame loader")
 
@@ -123,7 +128,7 @@ class RawCameraFrameLoader(Loader):
     def __init__(
         self, 
         file_path: str | Path, 
-        spec_class: Type[LineCameraAcquisitionSpec] = LineCameraAcquisitionSpec
+        spec_class: type[LineCameraAcquisitionSpec] = LineCameraAcquisitionSpec
     ):
         super().__init__(file_path, thread_name="Camera Frame loader")
 
