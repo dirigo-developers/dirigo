@@ -1,22 +1,23 @@
-import time, threading
+import threading
 from functools import cached_property
 
 import numpy as np
-from numpy.polynomial.polynomial import Polynomial
-from numba import njit, prange, types, int16, uint16, int32, int64, float32, complex64
+from numba import complex64, float32, int16, int32, int64, njit, prange, types, uint16
 from scipy import fft
 
-from dirigo.components import units, io
+from dirigo.components import io, units
 from dirigo.components.profiling import timer
-from dirigo.sw_interfaces.worker import EndOfStream
-from dirigo.sw_interfaces.processor import Processor, ProcessorProduct
-from dirigo.sw_interfaces.acquisition import Acquisition, AcquisitionProduct
 from dirigo.plugins.acquisitions import (
-    LineAcquisitionSpec, LineAcquisition, 
-    FrameAcquisitionSpec, FrameAcquisition,
-    LineCameraLineAcquisitionSpec, LineCameraLineAcquisition
+    FrameAcquisition,
+    FrameAcquisitionSpec,
+    LineAcquisition,
+    LineAcquisitionSpec,
+    LineCameraLineAcquisition,
+    LineCameraLineAcquisitionSpec,
 )
-
+from dirigo.sw_interfaces.acquisition import Acquisition, AcquisitionProduct
+from dirigo.sw_interfaces.processor import Processor, ProcessorProduct
+from dirigo.sw_interfaces.worker import EndOfStream
 
 TWO_PI = 2 * np.pi
 
@@ -59,10 +60,10 @@ def resample_kernel(
 
     # Clamp start_indices to [0, Nsamples)
     # Calculate final scaling factor
-    scaling = np.zeros((start_indices.shape[0], start_indices.shape[1], Nc_in), np.float32)
+    scaling = np.zeros((start_indices.shape[0], start_indices.shape[1], Nc_out), np.float32)
     for d in prange(Ndirections):
         for fi in prange(Nf):
-            for c in range(Nc_in):
+            for c in range(Nc_out):
                 start_indices[d, fi] = min(max(start_indices[d, fi], 0), Nsamples-1)
                 scaling[d, fi, c] = (
                     invert_mask[c] * bit_shift * gradient_correction[fi, c] \
@@ -526,8 +527,7 @@ class RasterFrameProcessor(Processor[Acquisition]):
 
 # ---------- Line Camera Processor ----------
 class LineCameraLineProcessor(Processor[LineCameraLineAcquisition]):
-    def __init__(self, 
-                 upstream):
+    def __init__(self, upstream):
         """
         Initialize a camera line processor worker for the Acquisition worker.
         """
@@ -535,14 +535,13 @@ class LineCameraLineProcessor(Processor[LineCameraLineAcquisition]):
         self._spec: LineCameraLineAcquisitionSpec
         self._acquisition: LineCameraLineAcquisition
         
-        #camera_profile = self._acquisition.camera_profile # TODO, do we need this?
         system_config = self._acquisition.system_config
         self._flip_line: bool = system_config.line_camera['flip_line']
         runtime_info = self._acquisition.runtime_info
 
         # Compute shape & datatype. Pre-allocate Products
         n_lines = self._spec.lines_per_buffer
-        n_channels = 3 if runtime_info.camera_bit_depth > 16 else 1
+        n_channels = runtime_info.n_channels
         self.processed_shape = (n_lines, self._spec.pixels_per_line, n_channels)
 
         self._init_product_pool(n=4, shape=self.processed_shape, dtype=np.int16)
@@ -555,21 +554,10 @@ class LineCameraLineProcessor(Processor[LineCameraLineAcquisition]):
         # full-scale int16 (32768)
         self._scaling_factor = 2 ** (15 - d)
 
-        # Load distortion calibration
-        try:
-            self._distortion_polynomial = io.load_line_distortion_calibration(
-                line_width = self._spec.line_width,
-                name       = "camera"
-            )
-        except:
-            self._distortion_polynomial = Polynomial([1])
-
-        # Load illumination calibration
-        try:
-            raise Exception # temporary
-            self._gradient = io.load_gradient_calibration()
-        except:
-            self._gradient = np.ones((self._spec.pixels_per_line,), np.float32)
+        gradient = runtime_info.line_gradient.sample(self._spec.pixels_per_line)
+        if (gradient.shape[1] == 1) and (n_channels > 1):
+            gradient = np.tile(gradient, reps=(1,n_channels))
+        self._gradient_correction = (1 / gradient).astype(np.float32)
 
         self._buffers_processed = 0
 
@@ -595,21 +583,23 @@ class LineCameraLineProcessor(Processor[LineCameraLineAcquisition]):
             # always send sentinel to gracefully shutdown downstream Workers
             self._publish(None)  
 
-    def _process_frame(self, 
-                       in_product: AcquisitionProduct, 
-                       out_product: ProcessorProduct) -> None:
+    def _process_frame(
+        self, 
+        in_product: AcquisitionProduct, 
+        out_product: ProcessorProduct
+    ) -> None:
         """Actual processing work for each buffer/frame"""
 
         Nc = out_product.data.shape[2]
         resample_kernel(
-            raw_data        = in_product.data, 
-            invert_mask     = np.ones(shape=(Nc,), dtype=np.int16), # never invert
-            offset          = np.zeros(shape=(Nc,), dtype=np.int16), # no offsets
-            bit_shift       = self._scaling_factor,
-            gradient        = self._gradient,
-            resampled       = out_product.data,
-            start_indices   = self.start_indices, 
-            nsamples_to_sum = self.nsamples_to_sum
+            raw_data=in_product.data, 
+            invert_mask=np.ones(shape=(Nc,), dtype=np.int16), # never invert
+            offset=np.zeros(shape=(Nc,), dtype=np.int16), # no offsets
+            bit_shift=self._scaling_factor,
+            gradient_correction=self._gradient_correction,
+            resampled=out_product.data,
+            start_indices=self.start_indices, 
+            nsamples_to_sum=self.nsamples_to_sum
         )
         out_product.positions = in_product.positions
         out_product.strip_index = in_product.strip_index
@@ -622,7 +612,7 @@ class LineCameraLineProcessor(Processor[LineCameraLineAcquisition]):
         """Returns array of the pixel start indexes for resampling (dewarping)"""
         eps = 1e-9
 
-        wroi = self._acquisition.hw.frame_grabber.roi_width
+        wroi = self._acquisition.product_shape[1]
         psns = units.Position(self._acquisition.system_config.line_camera['pixel_size'])
         m = float(self._acquisition.system_config.camera_optics['magnification'])
 
@@ -633,11 +623,8 @@ class LineCameraLineProcessor(Processor[LineCameraLineAcquisition]):
             edges = np.flip(edges)
 
         # account for distortion
-        c0 = self._distortion_polynomial.coef[0]
-        if len(self._distortion_polynomial.coef) > 1:
-            c2 = self._distortion_polynomial.coef[2]
-        else:
-            c2 = 0.0
+        c0 = self._acquisition.runtime_info.line_distortion.magnification
+        c2 = self._acquisition.runtime_info.line_distortion.distortion
         corrected_edges = edges/c0 - (c2/c0**4)*edges**3
         
         obj_pix_edges = corrected_edges * (line_width/2)

@@ -132,10 +132,6 @@ class RawCameraFrameLoader(Loader):
     ):
         super().__init__(file_path, thread_name="Camera Frame loader")
 
-        with tifffile.TiffFile(self._file_path) as tif:   
-            page = tif.pages[0]
-            self._init_product_pool(n=4, shape=page.shape, dtype=page.dtype)
-
         self.system_config = read_system_config(self._file_path)
         self.spec = spec_class(**read_acquisition_spec(self._file_path))
         self.runtime_info = read_runtime_info(self._file_path)
@@ -148,17 +144,26 @@ class RawCameraFrameLoader(Loader):
         self._depth_indices = read_depth_indices(self._file_path)
         self._volume_indices = read_volume_indices(self._file_path)
 
+        with tifffile.TiffFile(self._file_path) as tif:   
+            page = tif.pages[0]
+            Ny = self.spec.lines_per_buffer
+            Nx = self.spec.pixels_per_line
+            Nc = page.shape[-1]
+            self._init_product_pool(n=4, shape=(Ny,Nx,Nc), dtype=page.dtype)
+
         self.frames_read = 0
 
     def _work(self):
         try:
             with tifffile.TiffFile(self._file_path) as tif:   
 
-                while self.frames_read < len(tif.pages):
+                while self.frames_read < len(tif.pages)//self.spec.lines_per_buffer:
                     frame = self._get_free_product()
 
                     # Copy raw data
-                    frame.data[...] = tif.pages[self.frames_read].asarray()
+                    Ny = frame.data.shape[0]
+                    for i in range(Ny):
+                        frame.data[i,...] = tif.pages[Ny*self.frames_read + i].asarray()
 
                     # Copy metadata, if available
                     if self._timestamps:

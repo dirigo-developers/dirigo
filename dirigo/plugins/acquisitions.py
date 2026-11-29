@@ -173,6 +173,8 @@ class CameraAcquisitionRuntimeInfo:
     n_channels: int
     frame_grabber_bytes_per_pixel: int | None = None
     stage_camera_angle: units.Angle | None = None
+    line_distortion: LineDistortion = field(default_factory=LineDistortion)
+    line_gradient: LineGradient = field(default_factory=LineGradient)
 
     @classmethod
     def from_acquisition(cls, acq: "LineCameraAcquisition"):
@@ -198,7 +200,8 @@ class CameraAcquisitionRuntimeInfo:
                 int(d["frame_grabber_bytes_per_pixel"])
                 if d.get("frame_grabber_bytes_per_pixel") is not None
                 else None
-            )
+            ),
+            stage_camera_angle=units.Angle(d['stage_camera_angle']),
         )
     
     def to_dict(self) -> dict:

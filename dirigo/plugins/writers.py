@@ -13,7 +13,7 @@ from dirigo.sw_interfaces.acquisition import Acquisition, AcquisitionProduct
 from dirigo.hw_interfaces.digitizer import DigitizerProfile
 from dirigo.plugins.acquisitions import (
     SampleAcquisitionSpec, FrameAcquisition, FrameAcquisitionSpec, 
-    StackAcquisitionSpec, LineAcquisitionRuntimeInfo, CameraAcquisitionRuntimeInfo
+    StackAcquisitionSpec, LineAcquisitionRuntimeInfo, CameraAcquisitionRuntimeInfo, LineCameraAcquisitionSpec
 )
 from dirigo.components.io import SystemConfig
     
@@ -209,9 +209,8 @@ class TiffWriter(Writer):
             self._writer = tifffile.TiffWriter(self._fn, bigtiff=self._use_big_tiff)
             options['extratags'] = self._extra_tags
 
-        if isinstance(self._acquisition.spec, SampleAcquisitionSpec):
-            if sum(c.enabled for c in self._acquisition.digitizer_profile.channels) > 1:
-                options['planarconfig'] = 'contig'
+        if self._photometric != 'rgb':
+            options['planarconfig'] = 'contig'
 
         print("Saving shape", frame.data.shape)
         self._writer.write(
