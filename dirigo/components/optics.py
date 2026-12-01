@@ -1,14 +1,7 @@
-from typing import Optional, Literal
+from typing import Literal, Optional
 
-from dirigo.components import units, io
+from dirigo.components import io, units
 
-
-"""
-Notes:
-Concerning distortion and magnification error, we assume that the scanner always
-produces the correct angle. This may or may not be true, but besides the point.
-Any corrections are applied at Optics class level.
-"""
 
 class LaserScanningOptics: 
     def __init__(self, 
@@ -77,16 +70,22 @@ class CameraOptics:
     """
     Optics to use with a parallel array of detectors, usually an image sensor.
     """
-    def __init__(self, 
-                 magnification: float | int, 
-                 orientation: Literal['upright', 'inverted'],
-                 **kwargs):
-        if not (isinstance(magnification, float) or isinstance(magnification, int) ):
-            raise ValueError("Magnification must be a float or an integer")
+    def __init__(
+        self, 
+        magnification: float,
+        orientation: Literal['upright', 'inverted'],
+        focal_length: str | None = None,
+        f_number: str | None = None, # use format like '1/5.6'
+        **kwargs
+    ) -> None:
+        if not isinstance(magnification, (float, int)):
+            raise TypeError("Magnification must be a float or an integer")
         self._magnification = float(magnification)
         if orientation not in ['upright', 'inverted']:
             raise ValueError(f"Unsupported optics orientation, {orientation}")
         self._orientation = orientation
+        self._focal_length = units.Position(focal_length)
+        self._f_number = f_number
         
         self.stage_camera_angle = io.load_stage_camera_angle()
 
@@ -97,6 +96,5 @@ class CameraOptics:
     @property
     def orientation(self) -> Literal['upright', 'inverted']:
         """Returns the orientation of the optical path in relation to the stage."""
-        return self._orientation # type: ignore
-
+        return self._orientation
 
