@@ -1,26 +1,33 @@
+import json
+import struct
+from collections.abc import Sequence
 from functools import cached_property
-import json, struct
-from typing import Sequence, Literal
+from importlib.metadata import version
 from pathlib import Path
+from typing import Literal
 
-import tifffile
 import numpy as np
+import tifffile
 
-from dirigo.sw_interfaces.worker import EndOfStream
-from dirigo.sw_interfaces.processor import Processor, ProcessorProduct
-from dirigo.sw_interfaces import Writer
-from dirigo.sw_interfaces.acquisition import Acquisition, AcquisitionProduct
+from dirigo.components.io import SystemConfig
 from dirigo.hw_interfaces.digitizer import DigitizerProfile
 from dirigo.plugins.acquisitions import (
-    SampleAcquisitionSpec, FrameAcquisition, FrameAcquisitionSpec, 
-    StackAcquisitionSpec, LineAcquisitionRuntimeInfo, CameraAcquisitionRuntimeInfo, LineCameraAcquisitionSpec
+    CameraAcquisitionRuntimeInfo,
+    FrameAcquisition,
+    FrameAcquisitionSpec,
+    LineAcquisitionRuntimeInfo,
+    SampleAcquisitionSpec,
+    StackAcquisitionSpec,
 )
-from dirigo.components.io import SystemConfig
-    
+from dirigo.sw_interfaces import Writer
+from dirigo.sw_interfaces.acquisition import Acquisition, AcquisitionProduct
+from dirigo.sw_interfaces.processor import Processor, ProcessorProduct
+from dirigo.sw_interfaces.worker import EndOfStream
 
 _INDEX_DTYPE = np.dtype("<u8")  # little-endian uint64
 _FLOAT_DTYPE = np.dtype("<f8")  # little-endian float64
 _TEMP_ENTRY = b"\x00"
+_DIRIGO_VERSION = version("dirigo")
 
 
 def _serialize_float64_list(arrays: Sequence[np.ndarray]) -> bytes:
@@ -105,6 +112,7 @@ class TiffWriter(Writer):
     STRIP_INDEX_TAG = 65403
     DEPTH_INDEX_TAG = 65404
     VOLUME_INDEX_TAG = 65405
+    DIRIGO_VERSION = 65500  # Software versions
 
     def __init__(self, 
                  upstream: Acquisition | Processor,
@@ -381,6 +389,7 @@ class TiffWriter(Writer):
                 (self.ACQUISITION_SPEC_TAG,  's',  0,  spec_json,     True),
                 (self.DIGITIZER_PROFILE_TAG, 's',  0,  digi_json,     True),
                 *per_frame_tags,
+                (self.DIRIGO_VERSION,        's',  0,  _DIRIGO_VERSION, True),
             ]
         else:
             #cam_json = json.dumps(self._acq.camera_profile.to_dict()) # TODO make camera profile & to_dict()
@@ -390,6 +399,7 @@ class TiffWriter(Writer):
                 (self.ACQUISITION_SPEC_TAG,  's',  0,  spec_json,     True),
                 #(self.CAMERA_PROFILE_TAG,    's',  0,  cam_json,      True),
                 *per_frame_tags,
+                (self.DIRIGO_VERSION,        's',  0,  _DIRIGO_VERSION, True),
             ]
 
 
@@ -613,3 +623,15 @@ def read_volume_indices(filepath: Path):
             return None
         else:
             return _deserialize_uint64_list(tag.value)
+
+
+def read_dirigo_version(filepath: Path):
+    with tifffile.TiffFile(filepath) as tif:
+        if not tif.pages:
+            raise ValueError(f"TIFF file contains no pages: {filepath}")
+
+        tag = tif.pages[0].tags.get(TiffWriter.DIRIGO_VERSION)
+        if tag is None or (tag.value == _TEMP_ENTRY):
+            return None
+        else:
+            return tag.value
