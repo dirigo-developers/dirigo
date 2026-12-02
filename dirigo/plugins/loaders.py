@@ -9,6 +9,7 @@ from dirigo.plugins.writers import (
     read_acquisition_spec,
     read_depth_indices,
     read_digitizer_profile,
+    read_dirigo_version,
     read_positions,
     read_runtime_info,
     read_sequence_indices,
@@ -65,6 +66,8 @@ class RawRasterFrameLoader(Loader):
         self._strip_indices = read_strip_indices(self._file_path)
         self._depth_indices = read_depth_indices(self._file_path)
         self._volume_indices = read_volume_indices(self._file_path)
+
+        self._dirigo_version = read_dirigo_version(self._file_path)
 
         if strips is None:
             self._selected_strips = list(set(self._strip_indices))
@@ -143,6 +146,8 @@ class RawCameraFrameLoader(Loader):
         self._strip_indices = read_strip_indices(self._file_path)
         self._depth_indices = read_depth_indices(self._file_path)
         self._volume_indices = read_volume_indices(self._file_path)
+        
+        self._dirigo_version = read_dirigo_version(self._file_path)
 
         with tifffile.TiffFile(self._file_path) as tif:   
             page = tif.pages[0]
@@ -155,15 +160,24 @@ class RawCameraFrameLoader(Loader):
 
     def _work(self):
         try:
-            with tifffile.TiffFile(self._file_path) as tif:   
+            with tifffile.TiffFile(self._file_path) as tif:
 
-                while self.frames_read < len(tif.pages)//self.spec.lines_per_buffer:
+                if len(tif.pages[0].shape) == 2:
+                    # In case files saved in non-contig mode
+                    n_buffers = len(tif.pages) // self.spec.lines_per_buffer
+                elif len(tif.pages[0].shape) == 3:
+                    n_buffers = len(tif.pages)
+
+                while self.frames_read < n_buffers:
                     frame = self._get_free_product()
 
                     # Copy raw data
-                    Ny = frame.data.shape[0]
-                    for i in range(Ny):
-                        frame.data[i,...] = tif.pages[Ny*self.frames_read + i].asarray()
+                    if len(tif.pages[0].shape) == 2:
+                        Ny = frame.data.shape[0]
+                        for i in range(Ny):
+                            frame.data[i,...] = tif.pages[Ny*self.frames_read + i].asarray()
+                    elif len(tif.pages[0].shape) == 3:
+                        frame.data[...] = tif.pages[self.frames_read].asarray()
 
                     # Copy metadata, if available
                     if self._timestamps:

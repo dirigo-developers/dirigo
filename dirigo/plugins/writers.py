@@ -211,9 +211,9 @@ class TiffWriter(Writer):
         
         if self._writer is None:
             if self.frames_per_file == float('inf'):
-                self._fn = self.save_path / f"{self.basename}.tif"
+                self._fn = self.save_path / f"{self.basename}.{self.file_ext}"
             else:
-                self._fn = self.save_path / f"{self.basename}_{self.files_saved}.tif"
+                self._fn = self.save_path / f"{self.basename}_{self.files_saved}.{self.file_ext}"
             self._writer = tifffile.TiffWriter(self._fn, bigtiff=self._use_big_tiff)
             options['extratags'] = self._extra_tags
 
@@ -310,7 +310,7 @@ class TiffWriter(Writer):
             if sum(c.enabled for c in self._acquisition.digitizer_profile.channels) > 1:
                 options['planarconfig'] = 'contig'
 
-        self._fn = self.save_path / f"{self.basename}.tif"
+        self._fn = self.save_path / f"{self.basename}.{self.file_ext}"
         
         with tifffile.TiffWriter(self._file_path(), bigtiff=True, ome=True) as tif:
             tif.write(
