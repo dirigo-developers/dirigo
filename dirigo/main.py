@@ -1,6 +1,7 @@
 import importlib.metadata as im
 from functools import lru_cache
 from pathlib import Path
+from time import monotonic
 from typing import TYPE_CHECKING, Any, Literal, Optional, overload
 
 from dirigo import io
@@ -12,6 +13,7 @@ if TYPE_CHECKING:
     from dirigo.plugins.processors import RollingAverageProcessor
     from dirigo.sw_interfaces import Acquisition, Display, Processor, Writer
     from dirigo.sw_interfaces.acquisition import AcquisitionSpec, Loader
+    from dirigo.sw_interfaces.worker import Worker
 
 
 class PluginError(RuntimeError): ...
@@ -59,6 +61,7 @@ class Dirigo:
         self.hw = Hardware(self.system_config) 
 
         self._init_args = args
+        self._workers: list[Worker] = []
         self._initialized = True
 
     def available(self, group: str) -> set[str]:
@@ -94,6 +97,14 @@ class Dirigo:
         Make pluggable pipeline elements (acquisitions, processors, writers,
         displays)
         """
+        if any(worker.is_alive() for worker in self._workers):
+            raise RuntimeError(
+                "Cannot create a worker while pipeline workers are running."
+            )
+
+        if group not in ("acquisition", "loader", "display", "processor", "writer"):
+            raise PluginError(f"Unsupported plugin group '{group}'.")
+
         plugins = _load_entry_points(group)
 
         try:
@@ -102,39 +113,33 @@ class Dirigo:
             raise PluginError(
                 f"No {group} plugin named '{name}'. Available: {set(plugins)}"
             )
-        
-        if group not in ("acquisition", "loader", "display", "processor", "writer"):
-            raise PluginError(f"Unsupported plugin group '{group}'.")
 
-        # special handling per group
         if group == "acquisition":
             spec = kw.pop("spec", None)
             if isinstance(spec, str) or spec is None:
                 spec = cls.get_specification(spec_name=spec or "default")
-            obj = cls(self.hw, self.system_config, spec, **kw)              # type: ignore[arg-type]
-        
+            obj = cls(self.hw, self.system_config, spec, **kw)
+
         elif group == "loader":
-            # For loaders, spec information should be availabe in saved file
             file_path = kw.pop("file_path")
             obj = cls(file_path, **kw)
 
         else:
             upstream = kw.pop("upstream")
-            autostart = kw.pop("autostart", True)
-            autoconnect = kw.pop("autoconnect", True)
-
             obj = cls(upstream, **kw)
-            if autoconnect:
-                upstream.add_subscriber(obj)
-            if autostart:
-                obj.start()
-        
+            upstream.add_subscriber(obj)
+
         obj._dirigo_group = group
         obj._dirigo_plugin = name
         if hasattr(obj, "thread_name"):
-            setattr(obj, "_dirigo_worker", obj.thread_name)
+            obj._dirigo_worker = obj.thread_name
 
-        return obj 
+        if group in ("acquisition", "loader"):
+            self._workers = [obj] # source should be first in worker list
+        else:
+            self._workers.append(obj)
+
+        return obj
     
     def make_acquisition(self, name: str, **kw: Any) -> "Acquisition":
         return self.make("acquisition", name, **kw)
@@ -162,3 +167,34 @@ class Dirigo:
     
     def make_writer(self, name: str, *, upstream, **kw: Any) -> "Writer":
         return self.make("writer", name, upstream=upstream, **kw)
+
+    def start(self) -> None:
+        """Start the pipeline's worker threads, with consumers first."""
+        if not self._workers:
+            raise RuntimeError("No pipeline initialized.")
+
+        for worker in self._workers:
+            if worker.ident is not None:
+                raise RuntimeError(f"Pipeline worker has already been started: {worker.name}")
+
+        for worker in reversed(self._workers):
+            worker.start()
+
+    def stop(self) -> None:
+        """Request cancellation of the live workers in the current pipeline."""
+        for worker in self._workers:
+            if worker.is_alive():
+                worker.stop()
+
+    def join(self, timeout: float | None = 5.0) -> None:
+        """Wait for started workers using a shared timeout."""
+        workers = [worker for worker in self._workers if worker.ident is not None]
+        deadline = None if timeout is None else monotonic() + timeout
+
+        for worker in workers:
+            remaining = None if deadline is None else max(0.0, deadline - monotonic())
+            worker.join(remaining)
+
+        alive = [worker.name for worker in workers if worker.is_alive()]
+        if alive:
+            raise TimeoutError(f"Pipeline workers still running: {', '.join(alive)}")
