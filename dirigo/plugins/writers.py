@@ -125,7 +125,6 @@ class TiffWriter(Writer):
         self.frames_per_file = int(max_frames_per_file) 
         
         self._writer = None # generated upon attempt to save first frame
-        self.frames_saved = 0
         self.files_saved = 0
         self.mode = mode
 

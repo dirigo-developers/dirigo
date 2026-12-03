@@ -9,30 +9,25 @@ from dirigo.plugins.acquisitions import FrameAcquisition
 
 
 def main() -> None:
-    spec = FrameAcquisition.get_specification("first-image")
+    spec = FrameAcquisition.get_specification("first_acquisition")
 
     diri = Dirigo()
+
+    acquisition = diri.make_acquisition("raster_frame", spec=spec)
+    processor = diri.make_processor("raster_frame", upstream=acquisition)
+    writer = diri.make_writer(
+        name="tiff",
+        upstream=processor,
+        basename=f"first_image_{uuid4().hex}",
+        max_frames_per_file=100,
+    )
+
     try:
-        acquisition = diri.make_acquisition(
-            name="raster_frame", 
-            spec=spec,
-        )
-        processor = diri.make_processor(
-            name="raster_frame", 
-            upstream=acquisition,
-        )
-        writer = diri.make_writer(
-            name="tiff",
-            upstream=processor,
-            basename=f"first-image-{uuid4().hex}",
-            max_frames_per_file=100,
-        )
-
         diri.start()
+        diri.join(timeout=30)
 
-    except (Exception, KeyboardInterrupt) as error:
+    except (Exception, KeyboardInterrupt):  # noqa: BLE001
         diri.stop()
-        diri.wait(timeout=5)
 
     path = writer.last_saved_file_path
     frame_count = spec.frames_per_acquisition
