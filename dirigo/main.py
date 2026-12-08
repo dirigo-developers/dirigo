@@ -182,7 +182,7 @@ class Dirigo:
             if worker.is_alive():
                 worker.stop()
 
-    def join(self, timeout: float | None = 5.0) -> None:
+    def join(self, timeout: float | None = None) -> None:
         """Wait for started workers using a shared timeout."""
         workers = [worker for worker in self._workers if worker.ident is not None]
         deadline = None if timeout is None else monotonic() + timeout

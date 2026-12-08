@@ -118,6 +118,7 @@ class TiffWriter(Writer):
                  upstream: Acquisition | Processor,
                  max_frames_per_file: int = 1,
                  mode: Literal['z-stack', 't-series'] = 't-series',   # TODO make this an enum
+                 append_file_number: bool = True,
                  **kwargs):
         super().__init__(upstream, **kwargs)
         self.file_ext = "tif"
@@ -127,6 +128,7 @@ class TiffWriter(Writer):
         self._writer = None # generated upon attempt to save first frame
         self.files_saved = 0
         self.mode = mode
+        self._append_file_number = append_file_number
 
         try:
             if upstream.product_shape[2] == 3 and upstream.product_dtype == np.uint8:
@@ -209,7 +211,7 @@ class TiffWriter(Writer):
         }
         
         if self._writer is None:
-            if self.frames_per_file == float('inf'):
+            if not self._append_file_number:
                 self._fn = self.save_path / f"{self.basename}.{self.file_ext}"
             else:
                 self._fn = self.save_path / f"{self.basename}_{self.files_saved}.{self.file_ext}"
