@@ -61,6 +61,7 @@ def load_line_distortion_calibration(
 
     return (coefs[0], coefs[2])
 
+
 def update_distortion_table(
     scanner_ampl: units.Angle,
     c0=None,
@@ -157,8 +158,8 @@ def load_line_gradient_calibration(
     data = np.loadtxt(file_path, delimiter=',', dtype=np.float64, skiprows=1, ndmin=2)
     candidate_line_widths = data[:,0]
 
-    assert ((data.shape[1] - 1) % 5) == 0
-    Nc = (data.shape[1] - 1) // 5
+    assert ((data.shape[1] - 1) % 7) == 0
+    Nc = (data.shape[1] - 1) // 7
 
     def extract_coeff(k) -> float | tuple[float, ...]:
         s = 1 + Nc*k
@@ -175,7 +176,9 @@ def load_line_gradient_calibration(
             c2 = extract_coeff(2)
             c3 = extract_coeff(3)
             c4 = extract_coeff(4)
-            return (c0,c1,c2,c3,c4)
+            c5 = extract_coeff(5)
+            c6 = extract_coeff(6)
+            return (c0,c1,c2,c3,c4,c5,c6)
     raise RuntimeError("Could not find matching line width calibration")
 
         

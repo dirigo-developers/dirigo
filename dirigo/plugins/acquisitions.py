@@ -67,17 +67,18 @@ class LineDistortion:
 
 @dataclass
 class LineGradient:
-    """4-deg polynomial approximation for the line gradient across the field."""
+    """6-deg polynomial approximation for the line gradient across the field."""
     c0: float | tuple = 1.0
     c1: float | tuple = 0.0
     c2: float | tuple = 0.0
     c3: float | tuple = 0.0
     c4: float | tuple = 0.0
+    c5: float | tuple = 0.0
+    c6: float | tuple = 0.0
 
     def sample(self, n: int) -> np.ndarray:
-        x = np.linspace(-1, 1, n)
-        x = x[:, np.newaxis]
-        return self.c0 + self.c1*x + self.c2*x**2 + self.c3*x**3 + self.c4*x**4
+        x = np.linspace(-1, 1, n)[:, np.newaxis]
+        return self.c0 + self.c1*x + self.c2*x**2 + self.c3*x**3 + self.c4*x**4 + self.c5*x**5 + self.c6*x**6
 
     @property
     def _nchannels(self) -> int:
