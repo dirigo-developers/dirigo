@@ -208,7 +208,7 @@ _CONFIG_KEYS = (
     "laser_scanning_optics", "camera_optics", "digitizer", "detectors",
     "objective_z_scanner", "stages", "line_camera", "illuminator", "rotation_stage",
     "frame_grabber", "encoders", "fast_raster_scanner", "slow_raster_scanner",
-    "beam_attenuator", "shutter"
+    "laser", "beam_attenuator", "shutter"
 )
 
 class SystemConfig:
@@ -229,6 +229,7 @@ class SystemConfig:
     rotation_stage:         dict[str, Any] | None
     line_camera:            dict[str, Any] | None
     illuminator:            dict[str, Any] | None
+    laser:                  dict[str, Any] | None
     beam_attenuator:        dict[str, Any] | None
     shutter:                dict[str, Any] | None
     frame_grabber:          dict[str, Any] | None

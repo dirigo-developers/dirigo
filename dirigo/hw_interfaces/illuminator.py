@@ -1,4 +1,4 @@
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 
 from dirigo.hw_interfaces.hw_interface import HardwareInterface
 

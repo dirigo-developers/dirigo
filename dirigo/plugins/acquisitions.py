@@ -96,6 +96,7 @@ class LineAcquisitionRuntimeInfo:
     """
     line_rate: units.Frequency
     scanner_amplitude: units.Angle
+    laser_wavelength: units.Position | None
     laser_intensity_fraction: float | None
     laser_intensity_range: units.PowerRange | None
     digitizer_bit_depth: int
@@ -108,13 +109,18 @@ class LineAcquisitionRuntimeInfo:
     @classmethod
     def from_acquisition(cls, acquisition: "LineAcquisition"):
         try:
+            wavelength = acquisition.hw.laser.wavelength
+        except NotConfiguredError:
+            wavelength = None
+
+        try:
             laser_intensity_fraction = acquisition.hw.beam_attenuator.fraction
         except NotConfiguredError:
             laser_intensity_fraction = None
 
         try:
-            intensity_min, intensity_max = io.load_laser_intensity_calibration()
-            laser_intensity_range = units.PowerRange(intensity_min, intensity_max)
+            i_min, i_max = io.load_laser_intensity_calibration(wavelength)
+            laser_intensity_range = units.PowerRange(i_min, i_max)
         except FileNotFoundError:
             laser_intensity_range = None
     
@@ -139,6 +145,7 @@ class LineAcquisitionRuntimeInfo:
         return cls(
             line_rate=acquisition.hw.fast_raster_scanner.frequency,
             scanner_amplitude=acquisition.hw.fast_raster_scanner.amplitude,
+            laser_wavelength=wavelength,
             laser_intensity_fraction=laser_intensity_fraction,
             laser_intensity_range=laser_intensity_range,
             digitizer_bit_depth= acquisition.hw.digitizer.bit_depth,
@@ -151,9 +158,22 @@ class LineAcquisitionRuntimeInfo:
     
     @classmethod
     def from_dict(cls, d: dict):
+        laser_wavelength = d.get("laser_wavelength", None)
+        if laser_wavelength is not None:
+            laser_wavelength = units.Position(laser_wavelength)
+        laser_intensity_fraction = d.get("laser_intensity_fraction", None)
+        if laser_intensity_fraction is not None:
+            laser_intensity_fraction = float(laser_intensity_fraction)
+        laser_intensity_range: units.PowerRange | None = d.get("laser_intensity_range", None)
+        if laser_intensity_range is not None:
+            laser_intensity_range = units.PowerRange(
+                min=laser_intensity_range["min"],
+                max=laser_intensity_range["max"],
+            )
+
         distortion: dict = d.get("line_distortion", {})
+
         line_gradient_dict: dict | None = d.get("line_gradient", None)
-        laser_intensity: float | None = d.get("laser_intensity", None)
         if line_gradient_dict is None:
             line_gradient = LineGradient()
         else:
@@ -170,7 +190,9 @@ class LineAcquisitionRuntimeInfo:
         return cls(
             line_rate=units.Frequency(d['line_rate']),
             scanner_amplitude=units.Angle(d['scanner_amplitude']),
-            laser_intensity=laser_intensity,
+            laser_wavelength=laser_wavelength,
+            laser_intensity_fraction=laser_intensity_fraction,
+            laser_intensity_range=laser_intensity_range,
             digitizer_bit_depth=int(d['digitizer_bit_depth']),
             digitizer_trigger_offset=int(d['digitizer_trigger_offset']),
             n_channels=int(d['n_channels']),
