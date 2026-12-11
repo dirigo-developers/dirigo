@@ -181,6 +181,28 @@ def load_line_gradient_calibration(
             return (c0,c1,c2,c3,c4,c5,c6)
     raise RuntimeError("Could not find matching line width calibration")
 
+
+def load_laser_intensity_calibration(wavelength: units.Position | None = None) -> tuple[float, float]:
+
+    file_path = config_path() / "laser" / "laser_intensity_calibration.csv"
+    if not file_path.exists():
+        raise FileNotFoundError(f"Could not find calibration file: {file_path}")
+    data = np.loadtxt(file_path, delimiter=',', dtype=np.float64, skiprows=1, ndmin=2)
+
+    if wavelength is not None:
+        # search for row with matching wavelength
+        for r, wl in enumerate(data[:,0]):
+            if np.isclose(wl, float(wavelength), rtol=1e-3):
+                row = r
+                break
+    else:
+        row = 0
+
+    intensity_min = float(data[row,1])
+    intensity_max = float(data[row,2])
+
+    return intensity_min, intensity_max
+
         
 _CONFIG_KEYS = (
     "laser_scanning_optics", "camera_optics", "digitizer", "detectors",
