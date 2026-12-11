@@ -37,6 +37,7 @@ class Writer(Worker):
         self.last_saved_file_path = None
         
         self.frames_per_file: int = 1
+        self.frames_saved: int = 0
 
     @abstractmethod
     def save_data(self, data: np.ndarray):

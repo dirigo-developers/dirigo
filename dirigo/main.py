@@ -147,10 +147,6 @@ class Dirigo:
     def make_loader(self, name: str, file_path: Path, **kw: Any) -> "Loader":
         return self.make("loader", name, file_path=file_path, **kw)
     
-    @overload
-    def make_processor(self, name: Literal["rolling_average"], *,               # type: ignore
-                       upstream: "Acquisition | Processor") -> "RollingAverageProcessor": ...
-    
     def make_processor(self, name: str, *, upstream, **kw: Any) -> "Processor":
         return self.make("processor", name, upstream=upstream, **kw)
     
@@ -186,7 +182,7 @@ class Dirigo:
             if worker.is_alive():
                 worker.stop()
 
-    def join(self, timeout: float | None = 5.0) -> None:
+    def join(self, timeout: float | None = None) -> None:
         """Wait for started workers using a shared timeout."""
         workers = [worker for worker in self._workers if worker.ident is not None]
         deadline = None if timeout is None else monotonic() + timeout

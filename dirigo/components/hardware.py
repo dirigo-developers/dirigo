@@ -1,20 +1,25 @@
-from functools import lru_cache, cached_property
 import importlib.metadata as im
+from functools import cached_property, lru_cache
 from typing import TYPE_CHECKING
 
-from dirigo.components.optics import LaserScanningOptics, CameraOptics
-from dirigo.hw_interfaces.detector import DetectorSet, Detector
+from dirigo.components.optics import CameraOptics, LaserScanningOptics
+from dirigo.hw_interfaces.detector import Detector, DetectorSet
 
 if TYPE_CHECKING:
     from dirigo.components.io import SystemConfig
-    from dirigo.hw_interfaces.digitizer import Digitizer
-    from dirigo.hw_interfaces.stage import MultiAxisStage, RotationStage
-    from dirigo.hw_interfaces.encoder import MultiAxisLinearEncoder
-    from dirigo.hw_interfaces.scanner import FastRasterScanner, SlowRasterScanner, ObjectiveZScanner
-    from dirigo.hw_interfaces.camera import FrameGrabber, LineCamera
-    from dirigo.hw_interfaces.illuminator import Illuminator
     from dirigo.hw_interfaces.beam_attenuator import BeamAttenuator
+    from dirigo.hw_interfaces.camera import FrameGrabber, LineCamera
+    from dirigo.hw_interfaces.digitizer import Digitizer
+    from dirigo.hw_interfaces.encoder import MultiAxisLinearEncoder
+    from dirigo.hw_interfaces.illuminator import Illuminator
+    from dirigo.hw_interfaces.laser import Laser
+    from dirigo.hw_interfaces.scanner import (
+        FastRasterScanner,
+        ObjectiveZScanner,
+        SlowRasterScanner,
+    )
     from dirigo.hw_interfaces.shutter import Shutter
+    from dirigo.hw_interfaces.stage import MultiAxisStage, RotationStage
 
 
 
@@ -175,15 +180,31 @@ class Hardware:
         cfg = self._cfg.beam_attenuator
         if cfg is None:
             raise NotConfiguredError("beam attenuator")
-        return self._load("dirigo_beam_attenuators", cfg["type"], 
-            rotation_stage=self.rotation_stage, **cfg)
+        return self._load(
+            group="dirigo_beam_attenuators",
+            type_name=cfg["type"],
+            rotation_stage=self.rotation_stage,
+            **cfg,
+        )
+    
+    @cached_property
+    def laser(self) -> "Laser":
+        cfg = self._cfg.laser
+        if cfg is None:
+            raise NotConfiguredError("laser")
+        return self._load("dirigo_lasers", cfg["type"], **cfg)
     
     @cached_property
     def shutter(self) -> "Shutter":
         cfg = self._cfg.shutter
         if cfg is None:
             raise NotConfiguredError("shutter")
-        return self._load("dirigo_shutters", cfg["type"], **cfg)
+        return self._load(
+            group="dirigo_shutters",
+            type_name=cfg["type"],
+            laser=self.laser, # for laser with built-in shutter
+            **cfg,
+        )
 
     @cached_property
     def laser_scanning_optics(self) -> LaserScanningOptics:

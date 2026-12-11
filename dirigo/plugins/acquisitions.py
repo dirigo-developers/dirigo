@@ -67,17 +67,18 @@ class LineDistortion:
 
 @dataclass
 class LineGradient:
-    """4-deg polynomial approximation for the line gradient across the field."""
+    """6-deg polynomial approximation for the line gradient across the field."""
     c0: float | tuple = 1.0
     c1: float | tuple = 0.0
     c2: float | tuple = 0.0
     c3: float | tuple = 0.0
     c4: float | tuple = 0.0
+    c5: float | tuple = 0.0
+    c6: float | tuple = 0.0
 
     def sample(self, n: int) -> np.ndarray:
-        x = np.linspace(-1, 1, n)
-        x = x[:, np.newaxis]
-        return self.c0 + self.c1*x + self.c2*x**2 + self.c3*x**3 + self.c4*x**4
+        x = np.linspace(-1, 1, n)[:, np.newaxis]
+        return self.c0 + self.c1*x + self.c2*x**2 + self.c3*x**3 + self.c4*x**4 + self.c5*x**5 + self.c6*x**6
 
     @property
     def _nchannels(self) -> int:
@@ -95,6 +96,9 @@ class LineAcquisitionRuntimeInfo:
     """
     line_rate: units.Frequency
     scanner_amplitude: units.Angle
+    laser_wavelength: units.Position | None
+    laser_intensity_fraction: float | None
+    laser_intensity_range: units.PowerRange | None
     digitizer_bit_depth: int
     digitizer_trigger_offset: int
     n_channels: int
@@ -104,6 +108,22 @@ class LineAcquisitionRuntimeInfo:
 
     @classmethod
     def from_acquisition(cls, acquisition: "LineAcquisition"):
+        try:
+            wavelength = acquisition.hw.laser.wavelength
+        except NotConfiguredError:
+            wavelength = None
+
+        try:
+            laser_intensity_fraction = acquisition.hw.beam_attenuator.fraction
+        except NotConfiguredError:
+            laser_intensity_fraction = None
+
+        try:
+            i_min, i_max = io.load_laser_intensity_calibration(wavelength)
+            laser_intensity_range = units.PowerRange(i_min, i_max)
+        except FileNotFoundError:
+            laser_intensity_range = None
+    
         try:
             mag, distort = io.load_line_distortion_calibration(
                 line_width=acquisition.spec.line_width,
@@ -125,6 +145,9 @@ class LineAcquisitionRuntimeInfo:
         return cls(
             line_rate=acquisition.hw.fast_raster_scanner.frequency,
             scanner_amplitude=acquisition.hw.fast_raster_scanner.amplitude,
+            laser_wavelength=wavelength,
+            laser_intensity_fraction=laser_intensity_fraction,
+            laser_intensity_range=laser_intensity_range,
             digitizer_bit_depth= acquisition.hw.digitizer.bit_depth,
             digitizer_trigger_offset=acquisition.hw.digitizer.acquire.trigger_delay,
             n_channels=sum([c.enabled for c in acquisition.hw.digitizer.channels]),
@@ -135,22 +158,41 @@ class LineAcquisitionRuntimeInfo:
     
     @classmethod
     def from_dict(cls, d: dict):
+        laser_wavelength = d.get("laser_wavelength", None)
+        if laser_wavelength is not None:
+            laser_wavelength = units.Position(laser_wavelength)
+        laser_intensity_fraction = d.get("laser_intensity_fraction", None)
+        if laser_intensity_fraction is not None:
+            laser_intensity_fraction = float(laser_intensity_fraction)
+        laser_intensity_range: units.PowerRange | None = d.get("laser_intensity_range", None)
+        if laser_intensity_range is not None:
+            laser_intensity_range = units.PowerRange(
+                min=laser_intensity_range["min"],
+                max=laser_intensity_range["max"],
+            )
+
         distortion: dict = d.get("line_distortion", {})
-        line_gradient: dict | None = d.get("line_gradient", None)
-        if line_gradient is None:
+
+        line_gradient_dict: dict | None = d.get("line_gradient", None)
+        if line_gradient_dict is None:
             line_gradient = LineGradient()
         else:
             line_gradient = LineGradient(
-                c0=line_gradient.get("c0"),
-                c1=line_gradient.get("c1"),
-                c2=line_gradient.get("c2"),
-                c3=line_gradient.get("c3"),
-                c4=line_gradient.get("c4"),
+                c0=line_gradient_dict.get("c0"),
+                c1=line_gradient_dict.get("c1"),
+                c2=line_gradient_dict.get("c2"),
+                c3=line_gradient_dict.get("c3"),
+                c4=line_gradient_dict.get("c4"),
+                c5=line_gradient_dict.get("c5"),
+                c6=line_gradient_dict.get("c6"),
             )
 
         return cls(
             line_rate=units.Frequency(d['line_rate']),
             scanner_amplitude=units.Angle(d['scanner_amplitude']),
+            laser_wavelength=laser_wavelength,
+            laser_intensity_fraction=laser_intensity_fraction,
+            laser_intensity_range=laser_intensity_range,
             digitizer_bit_depth=int(d['digitizer_bit_depth']),
             digitizer_trigger_offset=int(d['digitizer_trigger_offset']),
             n_channels=int(d['n_channels']),

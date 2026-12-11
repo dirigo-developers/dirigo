@@ -297,6 +297,23 @@ class Resistance(UnitQuantity):
     }
 
 
+class Power(UnitQuantity):
+    """
+    Represents power stored in watts.
+    """
+
+    DIMENSIONAL_QUANTITY = ("LLM", "TTT")
+    ALLOWED_UNITS_AND_MULTIPLIERS = {
+        "W": 1.0,
+        "mW": 1e-3,
+        "μW": 1e-6,
+        "µW": 1e-6,
+        "uW": 1e-6,
+        "nW": 1e-9,
+        "kW": 1e3,
+    }
+
+
 class Angle(UnitQuantity):
     """
     Represents an angular value with units (e.g. rad, deg).
@@ -584,7 +601,14 @@ class VoltageRange(RangeWithUnits[Voltage]):
     Represents a range of voltages with units (e.g., V, mV, kV).
     """
     UNIT_QUANTITY_CLASS = Voltage
-        
+
+
+class PowerRange(RangeWithUnits[Power]):
+    """
+    Represents a range of powers with units (e.g., W, mW, μW).
+    """
+    UNIT_QUANTITY_CLASS = Power
+
 
 class PositionRange(RangeWithUnits[Position]):
     """

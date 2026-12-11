@@ -61,6 +61,7 @@ def load_line_distortion_calibration(
 
     return (coefs[0], coefs[2])
 
+
 def update_distortion_table(
     scanner_ampl: units.Angle,
     c0=None,
@@ -157,8 +158,8 @@ def load_line_gradient_calibration(
     data = np.loadtxt(file_path, delimiter=',', dtype=np.float64, skiprows=1, ndmin=2)
     candidate_line_widths = data[:,0]
 
-    assert ((data.shape[1] - 1) % 5) == 0
-    Nc = (data.shape[1] - 1) // 5
+    assert ((data.shape[1] - 1) % 7) == 0
+    Nc = (data.shape[1] - 1) // 7
 
     def extract_coeff(k) -> float | tuple[float, ...]:
         s = 1 + Nc*k
@@ -175,15 +176,39 @@ def load_line_gradient_calibration(
             c2 = extract_coeff(2)
             c3 = extract_coeff(3)
             c4 = extract_coeff(4)
-            return (c0,c1,c2,c3,c4)
+            c5 = extract_coeff(5)
+            c6 = extract_coeff(6)
+            return (c0,c1,c2,c3,c4,c5,c6)
     raise RuntimeError("Could not find matching line width calibration")
+
+
+def load_laser_intensity_calibration(wavelength: units.Position | None = None) -> tuple[float, float]:
+
+    file_path = config_path() / "laser" / "laser_intensity_calibration.csv"
+    if not file_path.exists():
+        raise FileNotFoundError(f"Could not find calibration file: {file_path}")
+    data = np.loadtxt(file_path, delimiter=',', dtype=np.float64, skiprows=1, ndmin=2)
+
+    if wavelength is not None:
+        # search for row with matching wavelength
+        for r, wl in enumerate(data[:,0]):
+            if np.isclose(wl, float(wavelength), rtol=1e-3):
+                row = r
+                break
+    else:
+        row = 0
+
+    intensity_min = float(data[row,1])
+    intensity_max = float(data[row,2])
+
+    return intensity_min, intensity_max
 
         
 _CONFIG_KEYS = (
     "laser_scanning_optics", "camera_optics", "digitizer", "detectors",
     "objective_z_scanner", "stages", "line_camera", "illuminator", "rotation_stage",
     "frame_grabber", "encoders", "fast_raster_scanner", "slow_raster_scanner",
-    "beam_attenuator", "shutter"
+    "laser", "beam_attenuator", "shutter"
 )
 
 class SystemConfig:
@@ -204,6 +229,7 @@ class SystemConfig:
     rotation_stage:         dict[str, Any] | None
     line_camera:            dict[str, Any] | None
     illuminator:            dict[str, Any] | None
+    laser:                  dict[str, Any] | None
     beam_attenuator:        dict[str, Any] | None
     shutter:                dict[str, Any] | None
     frame_grabber:          dict[str, Any] | None
