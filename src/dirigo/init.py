@@ -2,7 +2,6 @@ from pathlib import Path
 
 from dirigo import io
 
-
 SYSTEM_CONFIG_TEXT = """\
 # Dirigo system configuration
 # Fill this in for your system.
@@ -13,8 +12,8 @@ bidirectional_scanning = false
 line_width = "1.0 mm"
 frame_height = "1.0 mm"
 pixel_size = "1.0 μm"
-line_duty_cycle = 0.95
-frames_per_acquisition = 10
+line_duty_cycle = 0.9
+frames_per_acquisition = 3
 """
 
 DIGITIZER_TEXT = """\
@@ -33,17 +32,17 @@ def _write_if_missing(path: Path, text: str) -> bool:
 
 
 def main() -> int:
-    base_dir = Path(io.config_path()).parent / "dirigo-test"
+    config_path = io.config_path(ensure_exists=False)
 
-    system_config_path = base_dir / "system_config.toml"
-    frame_acq_path = base_dir / "acquisition" / "frame" / "default.toml"
-    digitizer_path = base_dir / "digitizer" / "default.toml"
+    system_config_path = config_path / "system_config.toml"
+    frame_acq_path = config_path / "acquisition" / "frame" / "default.toml"
+    digitizer_path = config_path / "digitizer" / "default.toml"
 
-    base_dir.mkdir(parents=True, exist_ok=True)   
+    config_path.mkdir(parents=True, exist_ok=True)   
 
     print()
-    print("Dirigo settings folder (bookmark this folder):")
-    print(f"  {base_dir}")
+    print("Dirigo settings folder (tip: open by calling 'dirigo-config-folder' from the command line):")
+    print(f"  {config_path}")
     print()
     
     if _write_if_missing(system_config_path, SYSTEM_CONFIG_TEXT):

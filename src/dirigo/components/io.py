@@ -11,7 +11,12 @@ import platformdirs as pd
 from dirigo.components import units
 
 
-def config_path() -> Path:
+def config_path(ensure_exists: bool = True) -> Path:
+    path = pd.user_config_path("Dirigo")
+    if not path.exists() and ensure_exists:
+        raise FileNotFoundError(
+            f"Dirigo config folder not found: {path}. Run the dirigo-init script first."
+        )
     return pd.user_config_path("Dirigo")
 
 
@@ -37,8 +42,10 @@ def data_path() -> Path:
 
 
 def load_scanner_calibration(
-        path: Path = config_path() / "scanner/calibration.csv"
-        ) -> tuple:
+    path: Path | None = None,
+) -> tuple:
+    if path is None:
+        path = config_path() / "scanner/calibration.csv"
     
     ampls, freqs, phases = np.loadtxt(
         path,
@@ -67,7 +74,7 @@ def update_distortion_table(
     c0=None,
     c1=None,
     c2=None,
-    path: Path = config_path() / "optics/line_distortion_calibration.csv"
+    path: Path | None = None, 
 ):
     """
     Update polynomial coefficients for a given scanner amplitude.
@@ -81,6 +88,8 @@ def update_distortion_table(
     path : Path
         CSV file path.
     """
+    if path is None:
+        path = config_path() / "optics/line_distortion_calibration.csv"
     rows = []
     updated = False
 
@@ -116,8 +125,11 @@ def update_distortion_table(
 
 
 def load_stage_scanner_angle(
-        path: Path = config_path() / "optics/stage_scanner_angle.csv"
+        path: Path | None = None
     ) -> units.Angle:
+    if path is None:
+        path = config_path() / "optics/stage_scanner_angle.csv"
+
     try:
         data = np.loadtxt(path, delimiter=',', dtype=np.float64, skiprows=1)
         return units.Angle(float(data))
@@ -127,8 +139,10 @@ def load_stage_scanner_angle(
     
 
 def load_stage_camera_angle(
-        path: Path = config_path() / "optics/stage_camera_angle.csv"
-    ) -> units.Angle:
+    path: Path | None = None
+) -> units.Angle:
+    if path is None:
+        path = config_path() / "optics/stage_camera_angle.csv"
     try:
         data = np.loadtxt(path, delimiter=',', dtype=np.float64, skiprows=1)
         return units.Angle(float(data))
@@ -138,8 +152,10 @@ def load_stage_camera_angle(
 
 
 def load_signal_offset(
-        path: Path = config_path() / "digitizer/signal_offset.csv"
+    path: Path | None = None
 ):
+    if path is None:
+        path = config_path() / "digitizer/signal_offset.csv"
     try:
         return np.loadtxt(path, delimiter=',', dtype=np.float64, skiprows=1, ndmin=1)
     except FileNotFoundError:

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dirigo"
-version = "0.3.20"
+version = "0.3.21"
 description = "Dirigo is an extensible backend for scientific image acquisition"
 authors = [
     {name = "T. D. Weber", email = "tweber@mit.edu"}
@@ -30,12 +30,16 @@ dependencies = [
 ]
 urls = {"Homepage" = "https://github.com/dirigo-developers/dirigo"}
 
+[tool.setuptools]
+package-dir = {"" = "src"}
+
 [tool.setuptools.packages.find]
-where = ["."]
+where = ["src"]
 include = ["dirigo*"]
 
 [project.scripts]
 dirigo-init = "dirigo.init:main"
+dirigo-config-folder = "dirigo.cli:open_config_path"
 
 [project.entry-points."dirigo_acquisitions"]
 raster_line      = "dirigo.plugins.acquisitions:LineAcquisition"
