@@ -3,9 +3,8 @@
 Dirigo is an extensible Python backend for scientific image acquisition,
 developed with laser scanning microscopy in mind.
 
-Version 0.4 is an ongoing rewrite. It establishes contracts for hardware
-control, threaded processing pipelines, and recording. Interfaces may change
-as acquisition workflows are developed.
+This branch (v0.4) is an experimental rewrite, accelerated with AI tools.
+The plan is to back-port new features and API refinements into the main branch.
 
 ## Current scope
 
