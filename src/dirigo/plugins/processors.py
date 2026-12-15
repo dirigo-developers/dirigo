@@ -612,12 +612,11 @@ class LineCameraLineProcessor(Processor[LineCameraLineAcquisition]):
         """Returns array of the pixel start indexes for resampling (dewarping)"""
         eps = 1e-9
 
-        wroi = self._acquisition.product_shape[1]
         psns = units.Position(self._acquisition.system_config.line_camera['pixel_size'])
         m = float(self._acquisition.system_config.camera_optics['magnification'])
+        line_width = self._acquisition.spec.line_width
+        wroi = line_width / (psns / m)
 
-        line_width = wroi * psns / m
-        
         edges = np.linspace(-1, 1, self._spec.pixels_per_line + 1) # normalized pixel edges
         if self._flip_line:
             edges = np.flip(edges)
