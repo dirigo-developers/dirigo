@@ -57,30 +57,36 @@ class ChannelCoupling(StrEnum):
     DC      = "dc"
     GROUND  = "ground"
 
+
 class ImpedanceMode(StrEnum):
     """Enumerate non-numeric impedance presets (e.g., high-Z)."""
     HIGH = "high" # for "high-Z"
     # for 50 ohms, use a units.Resistance object instead
+
 
 class InputMode(StrEnum):
     """Select the input data modality (analog or edge counting)."""
     ANALOG          = "analog"
     EDGE_COUNTING   = "edge counting" # e.g. photon counting
 
+
 class StreamingMode(StrEnum):
     """Select the acquisition streaming mode (triggered or continuous)."""
     TRIGGERED   = "triggered"   # e.g. Alazar, Teledyne
     CONTINUOUS  = "continuous"  # e.g. NI which can sync with analog out
-    
+
+
 class SampleClockSource(StrEnum):
     """Enumerate supported sample clock sources."""
     INTERNAL = "internal"
     EXTERNAL = "external"
 
+
 class SampleClockEdge(StrEnum):
     """Enumerate valid sampling edges for the sample clock."""
     RISING  = "rising"
     FALLING = "falling"
+
 
 class TriggerSource(StrEnum):
     """Enumerate valid trigger sources (internal, external, or channels)."""
@@ -91,19 +97,32 @@ class TriggerSource(StrEnum):
     CHANNEL_C = "channel_c"
     CHANNEL_D = "channel_d"
 
+
 class TriggerSlope(StrEnum):
     """Enumerate valid trigger edge polarities."""
     RISING  = "rising"
     FALLING = "falling"
+
 
 class ExternalTriggerCoupling(StrEnum):
     """Enumerate coupling options for the external trigger input."""
     AC = "ac"
     DC = "dc"
 
+
 class ExternalTriggerRange(StrEnum):
     "Enumerate non-analog voltage range (e.g. TTL)."
     TTL = "ttl"
+
+    @property
+    def range(self) -> units.Voltage:
+        if self.value == "ttl":
+            return units.Voltage("5 V")
+    
+    def within_range(self, value: units.Voltage) -> bool:
+        if self.value == "ttl":
+            return 0 <= float(value) <= 5
+
 
 class AuxiliaryIOMode(StrEnum):
     """Enumerate auxiliary I/O modes for trigger/pacer/digital lines."""
@@ -445,7 +464,7 @@ class SampleClock(ABC):
     
     @property
     @abstractmethod
-    def rate_options(self) -> Collection[units.SampleRate | units.SampleRateRange]:
+    def rate_options(self) -> Collection[units.SampleRate] | units.SampleRateRange:
         """Supported sampling rates."""
         pass
 

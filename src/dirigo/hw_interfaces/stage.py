@@ -244,7 +244,7 @@ class LinearStage(Stage):
         ...
 
     @abstractmethod
-    def _move_to_device(self, position: units.Position, blocking: bool = False): 
+    def _move_to_device(self, position: units.Position, blocking: bool): 
         ...
 
     @abstractmethod
@@ -342,7 +342,12 @@ class RotationStage(Stage):
         Choose whether to return immediately (blocking=False, default) or to
         wait until finished moving (blocking=True).
         """
-        pass
+    
+    @abstractmethod 
+    def move_velocity(self, velocity: units.AngularVelocity):
+        """
+        Initiate move at specified angular velocity.
+        """
 
     @property
     @abstractmethod
