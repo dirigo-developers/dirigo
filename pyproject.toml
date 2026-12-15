@@ -108,3 +108,6 @@ led_via_ni = "dirigo.plugins.illuminators:LEDViaNI"
 
 [project.entry-points."dirigo_detectors"]
 generic = "dirigo.plugins.detectors:GenericDetector"
+
+[project.entry-points."dirigo_lasers"]
+generic = "dirigo.plugins.lasers:GenericLaser"

@@ -63,7 +63,7 @@ def load_line_distortion_calibration(
 
     file_path = config_path() / "optics" / f"{name}_line_distortion_calibration.csv"
     data = np.loadtxt(file_path, delimiter=',', dtype=np.float64, skiprows=1, ndmin=2)
-    amplitudes = data[:,0]
+    line_widths = data[:,0] # TODO search for match line_width
     coefs = data[:,1:]
 
     return (coefs[0], coefs[2])
