@@ -57,16 +57,25 @@ def load_scanner_calibration(
 
 
 def load_line_distortion_calibration(
-        line_width: units.Position,
+        line_width: units.Position | None,
         name: str = "raster"
     ) -> tuple[float, float]:
 
     file_path = config_path() / "optics" / f"{name}_line_distortion_calibration.csv"
     data = np.loadtxt(file_path, delimiter=',', dtype=np.float64, skiprows=1, ndmin=2)
-    line_widths = data[:,0] # TODO search for match line_width
-    coefs = data[:,1:]
 
-    return (coefs[0], coefs[2])
+    if line_width is not None:
+        # search for row with matching line_width
+        for r, wl in enumerate(data[:,0]):
+            if np.isclose(wl, float(line_width), rtol=1e-3):
+                row = r
+                break
+    else:
+        row = 0
+
+    coefs = data[row,1:]
+
+    return (coefs[0], coefs[2]) # use only the magnitude and quadratic distortion
 
 
 def update_distortion_table(
