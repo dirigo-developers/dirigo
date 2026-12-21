@@ -462,3 +462,6 @@ class ObjectiveZScanner(LinearStage):
     """
     attr_name = "objective_z_scanner"
     VALID_AXES = {Axes.Z}
+    
+    def __init__(self, **kwargs):
+        super().__init__(axis="z", **kwargs)

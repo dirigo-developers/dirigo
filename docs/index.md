@@ -7,5 +7,7 @@ and save the reconstructed frames as a TIFF.
 ```{toctree}
 :maxdepth: 1
 
+hardware-compatibility
+installation
 first-acquisition
 ```
