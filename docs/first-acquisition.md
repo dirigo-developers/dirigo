@@ -1,3 +1,7 @@
+```{warning}
+**Documentation in progress:** Some content is placeholder text and may change.
+```
+
 # First acquisition
 
 Acquire three raster frames on a configured microscope and save the reconstructed

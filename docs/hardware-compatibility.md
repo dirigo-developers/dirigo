@@ -1,3 +1,7 @@
+```{warning}
+**Documentation in progress:** Some content is placeholder text and may change.
+```
+
 # Hardware compatibility
 
 Find each device in the tables below. For a separate plugin, follow its linked

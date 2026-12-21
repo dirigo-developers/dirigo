@@ -1,3 +1,7 @@
+```{warning}
+**Documentation in progress:** Some content is placeholder text and may change.
+```
+
 # Installation
 
 This guide uses Miniforge and Python 3.13 on Windows.
@@ -15,6 +19,10 @@ conda activate dirigo-env
 ## Install Dirigo
 
 ### Install from PyPI (recommended)
+
+```{warning}
+**Release in progress:** Please wait for PyPI release version 0.3.22.
+```
 
 Install the published release.
 
