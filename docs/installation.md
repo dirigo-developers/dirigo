@@ -1,8 +1,8 @@
+# Installation
+
 ```{warning}
 **Documentation in progress:** Some content is placeholder text and may change.
 ```
-
-# Installation
 
 This guide uses Miniforge and Python 3.13 on Windows.
 
