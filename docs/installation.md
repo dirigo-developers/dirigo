@@ -64,7 +64,8 @@ In the installer, select **NI-DAQmx Runtime with Configuration Support**
 to include NI Measurement & Automation Explorer (NI MAX). All other additional items 
 can be skipped.
 
-After installation, open NI MAX and verify that your DAQ device appears in the left columnn, My System -> Device and Interfaces.
+After installation, open NI MAX and verify that your DAQ device appears in the left 
+columnn, My System -> Device and Interfaces.
 
 ### Configure your hardware
 
@@ -74,9 +75,10 @@ Initialize the Dirigo settings directory.
 dirigo-init
 ```
 
-Open `system_config.toml` from the location shown by `dirigo-init`. Start with one of 
-the configurations in {doc}`Minimal system configuration <minimal-system-config>` and 
-adapt it to your microscope. For device-specific configuration settings, see
+Open `system_config.toml` and `digitizer/default_profile.toml` from the locations printed by 
+`dirigo-init`. Start with one of the configurations in 
+{doc}`Minimal system configuration <minimal-system-config>` and adapt it to your 
+microscope. For device-specific configuration settings, see
 {doc}`Configuring built-in hardware plugins <built-in-hardware>` or the README for the 
 plugin you installed.
 

@@ -17,7 +17,7 @@ frames_per_acquisition = 3
 """
 
 DIGITIZER_TEXT = """\
-# Default digitizer settings
+# Default digitizer profile
 # Fill this in.
 """
 
@@ -36,7 +36,7 @@ def main() -> int:
 
     system_config_path = config_path / "system_config.toml"
     frame_acq_path = config_path / "acquisition" / "frame" / "default.toml"
-    digitizer_path = config_path / "digitizer" / "default.toml"
+    digitizer_path = config_path / "digitizer" / "default_profile.toml"
 
     config_path.mkdir(parents=True, exist_ok=True)   
 

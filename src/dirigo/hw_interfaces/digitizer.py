@@ -2,29 +2,41 @@ import threading
 import tomllib
 from abc import ABC, abstractmethod
 from collections.abc import Collection, Iterable
-from dataclasses import dataclass, asdict
+from dataclasses import asdict, dataclass
 from enum import StrEnum
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, cast, ClassVar
+from typing import TYPE_CHECKING, ClassVar, cast
 
 from platformdirs import user_config_dir
 
 from dirigo.components import units
 from dirigo.hw_interfaces.hw_interface import HardwareInterface
+
 if TYPE_CHECKING:
     from dirigo.sw_interfaces.acquisition import AcquisitionProduct
 
 __all__ = [
-    # enums
-    "ChannelCoupling", "ImpedanceMode", "InputMode", "StreamingMode",
-    "SampleClockSource", "SampleClockEdge", 
-    "TriggerSource", "TriggerSlope", "ExternalTriggerCoupling",
+    "Acquire",
+    "AuxiliaryIO",
     "AuxiliaryIOMode",
-    # profiles
-    "ChannelProfile", "SampleClockProfile", "TriggerProfile", "DigitizerProfile",
-    # ABCs
-    "Channel", "SampleClock", "Trigger", "Acquire", "AuxiliaryIO", "Digitizer",
+    "Channel",
+    "ChannelCoupling",
+    "ChannelProfile",
+    "Digitizer",
+    "DigitizerProfile",
+    "ExternalTriggerCoupling",
+    "ImpedanceMode",
+    "InputMode",
+    "SampleClock",
+    "SampleClockEdge",
+    "SampleClockProfile",
+    "SampleClockSource",
+    "StreamingMode",
+    "Trigger",
+    "TriggerProfile",
+    "TriggerSlope",
+    "TriggerSource",
 ]
 
 """

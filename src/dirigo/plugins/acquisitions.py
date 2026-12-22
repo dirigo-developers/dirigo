@@ -256,15 +256,15 @@ class CameraAcquisitionRuntimeInfo:
 # ---------- 0-D acquisitions ----------
 class SampleAcquisitionSpec(AcquisitionSpec):
     def __init__(
-            self,
-            record_length: int,
-            digitizer_profile: str = "default",
-            trigger_delay: int = 0,
-            records_per_buffer: int = 8,
-            buffers_per_acquisition: int | float = float('inf'),
-            buffers_allocated: int = 4,
-            **kwargs
-            ) -> None:
+        self,
+        record_length: int,
+        digitizer_profile: str = "default_digitizer_profile",
+        trigger_delay: int = 0,
+        records_per_buffer: int = 8,
+        buffers_per_acquisition: float = float('inf'),
+        buffers_allocated: int = 4,
+        **kwargs
+    ) -> None:
         
         self.digitizer_profile = digitizer_profile
         self.trigger_delay = trigger_delay

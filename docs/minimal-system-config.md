@@ -4,10 +4,10 @@
 **Documentation in progress:** Some content may change.
 ```
 
-Choose the example that matches your scanner pair and copy it into `system_config.toml`. 
-The resonant–galvo example uses an AlazarTech digitizer and an NI DAQ for scanner 
-control. The galvo–galvo example uses one NI DAQ for both analog acquisition and scanner 
-control.
+Choose the example that matches your scanner pair and copy into `system_config.toml` 
+and `digitizer/default_profile.toml`. The resonant–galvo example uses an AlazarTech digitizer and 
+an NI DAQ for scanner control. The galvo–galvo example uses one NI DAQ for both analog 
+acquisition and scanner control.
 
 See {doc}`Hardware compatibility <hardware-compatibility>` for the required drivers and 
 plugins. Use the optics settings, scanner limits, control voltages, and timing values 
@@ -56,12 +56,14 @@ frame_clock_channel = "/Dev1/PFI1"
 
 ## Galvo–galvo
 
-This example uses one NI 6115 DAQ with a Thorlabs LSKGG4 scan head. Using the DAQ as a 
+This example uses one NI PCIe-6323 DAQ with a Thorlabs LSKGG4 scan head. Using the DAQ as a 
 digitizer requires installing the `dirigo-ni-digitizer` plugin. The DAQ’s analog-input
 sample clock also provides the timing for the scanner outputs. If your DAQ has a 
 different `device_name`, replace `Dev1` throughout the example.
 
-```toml
+```{code-block} toml
+:caption: system_config.toml
+
 [laser_scanning_optics]
 relay_magnification = 4
 objective_focal_length = "20 mm"
@@ -94,16 +96,23 @@ frame_clock_channel = "Dev1/port0/line1"
 flyback_time = "4 ms"
 ```
 
+```{code-block} toml
+:caption: digitizer/default_profile.toml
 
-## Prepare your first acquisition
+[[channels]]
+channel = "Dev1/ai0"
+enabled = true
+inverted = false
+coupling = "dc"
+impedance = "1 MΩ"
+input_range = "±5 V"
 
-Save a digitizer profile that matches your input channels, sample clock,
-and trigger setup in the `digitizer` folder inside your Dirigo settings
-directory. In your frame acquisition specification, set `digitizer_profile`
-to the profile filename without the `.toml` extension. For galvo–galvo
-scanning, also set `pixel_time` in the specification.
+[sample clock]
+source = "internal"
+rate = "100 kS/s"
+edge = "rising"
 
-For scanner settings and additional built-in devices, see
-{doc}`Configuring built-in hardware plugins <built-in-hardware>`.
-When your configuration is ready, continue to
-{doc}`First acquisition <first-acquisition>`.
+[trigger]
+source = "internal"
+slope = "rising"
+```

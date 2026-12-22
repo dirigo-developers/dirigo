@@ -52,7 +52,7 @@ The `system_config.toml` file contains a list of the available hardware, the ass
 Acquisition sequence variables (e.g. frame size) are described with a specification file. The initialization script will generate a `FrameAcquisition` specification file at `Dirigo/acquisitions/frame/default.toml` which should be updated before starting Dirigo.
 
 ### Digitizer profile
-Groups of settable parameters for devices are group into profiles. The initialization script will generate a blank digitizer profile at `Dirigo/acquisitions/frame/default.toml` which will need to be updated. An example from the `dirigo-alazar` plugin can be found here: [default_ats9440.toml](https://github.com/dirigo-developers/dirigo-alazar/blob/main/examples/default_ats9440.toml)
+Groups of settable parameters for devices are group into profiles. The initialization script will generate a blank digitizer profile at `Dirigo/digitizer/default_profile.toml` which will need to be updated. A sample profile from the `dirigo-alazar` plugin can be found here: [default_ats9440.toml](https://github.com/dirigo-developers/dirigo-alazar/blob/main/sample_profiles/default_ats9440.toml)
 
 
 ## Funding
