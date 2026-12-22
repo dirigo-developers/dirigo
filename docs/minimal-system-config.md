@@ -107,7 +107,7 @@ coupling = "dc"
 impedance = "1 MΩ"
 input_range = "±5 V"
 
-[sample clock]
+[sample_clock]
 source = "internal"
 rate = "100 kS/s"
 edge = "rising"
