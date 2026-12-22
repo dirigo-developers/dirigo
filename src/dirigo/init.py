@@ -42,7 +42,7 @@ def main() -> int:
 
     print()
     print("Dirigo settings folder (tip: open by calling 'dirigo-config-folder' from the command line):")
-    print(f"  \x1b]8;;{config_path}\x1b\\{config_path}\x1b]8;;\x1b\\")
+    print(f"  \x1b]8;;{config_path.as_uri()}\x1b\\{config_path}\x1b]8;;\x1b\\")
     print()
     
     if _write_if_missing(system_config_path, SYSTEM_CONFIG_TEXT):
