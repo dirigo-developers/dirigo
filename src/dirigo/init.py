@@ -47,17 +47,17 @@ def main() -> int:
     
     if _write_if_missing(system_config_path, SYSTEM_CONFIG_TEXT):
         print("Initialized blank system_config.toml. Complete before starting Dirigo.")
-        print(f"  \x1b]8;;{system_config_path}\x1b\\{system_config_path}\x1b]8;;\x1b\\")
+        print(f"  \x1b]8;;{system_config_path.as_uri()}\x1b\\{system_config_path}\x1b]8;;\x1b\\")
         print()
 
     if _write_if_missing(frame_acq_path, FRAME_ACQ_TEXT):
         print("Wrote default frame acquisition specification. Check before starting Dirigo")
-        print(f"  \x1b]8;;{frame_acq_path}\x1b\\{frame_acq_path}\x1b]8;;\x1b\\")
+        print(f"  \x1b]8;;{frame_acq_path.as_uri()}\x1b\\{frame_acq_path}\x1b]8;;\x1b\\")
         print()
 
     if _write_if_missing(digitizer_path, DIGITIZER_TEXT):
         print("Initialized blank digitizer profile. Complete before starting Dirigo.")
-        print(f"  \x1b]8;;{digitizer_path}\x1b\\{digitizer_path}\x1b]8;;\x1b\\")
+        print(f"  \x1b]8;;{digitizer_path.as_uri()}\x1b\\{digitizer_path}\x1b]8;;\x1b\\")
         print()
 
     return 0
