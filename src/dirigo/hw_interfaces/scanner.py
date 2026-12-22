@@ -1,11 +1,10 @@
 from abc import abstractmethod
-from typing import Any
 from enum import StrEnum
+from typing import Any, ClassVar
 
 from dirigo.components import units
-from dirigo.hw_interfaces.stage import LinearStage # for z-scanner
 from dirigo.hw_interfaces.hw_interface import HardwareInterface
-
+from dirigo.hw_interfaces.stage import LinearStage  # for z-scanner
 
 """
 Dirigo scanner interface.
@@ -28,18 +27,16 @@ class Axes(StrEnum):
 class RasterScanner(HardwareInterface):
     """Abstraction of a single raster scanner axis."""
     attr_name = "raster_scanner"
-    VALID_AXES = {Axes.X, Axes.Y} # not responsible for Z axis
+    VALID_AXES: ClassVar = {Axes.X, Axes.Y} # not responsible for Z axis
 
-    def __init__(self, 
-                 axis: str, 
-                 angle_limits: dict, 
-                 **kwargs):
+    def __init__(self, axis: str, angle_limits: dict | str | units.AngleRange, **kwargs):
         """
         Initialize the raster scanner with parameters from a dictionary.
 
         Args:
             - axis: (str) The axis label. See `VALID_AXES` for options.
-            - angle_limits: (dict) Dict with 'min' and 'max' keys defining the scan angle range (optical).
+            - angle_limits: (dict) Dict with 'min' and 'max' keys defining the scan angle 
+            range (optical).
         """
         # Validate axis label and store in private attr
         axis = Axes(axis)
@@ -50,14 +47,24 @@ class RasterScanner(HardwareInterface):
         self._running: bool = False
 
         # validate angle limits and store in private attr
-        if not isinstance(angle_limits, dict):
-            raise ValueError("`angle_limits` must be a dictionary.")
-        missing_keys = {'min', 'max'} - angle_limits.keys()
-        if missing_keys:
-            raise ValueError(
-                f"`angle_limits` must be a dictionary with 'min' and 'max' keys."
-            )
-        self._angle_limits = units.AngleRange(**angle_limits)
+        if isinstance(angle_limits, units.AngleRange):
+            self._angle_limits = angle_limits
+        elif isinstance(angle_limits, str):
+            try:
+                self._angle_limits = units.AngleRange(angle_limits)
+            except ValueError:
+                raise ValueError(
+                    f"Invalid angle_limits for raster scanner. Got (str): {angle_limits}"
+                )
+        elif isinstance(angle_limits, dict):
+            missing_keys = {'min', 'max'} - angle_limits.keys()
+            if missing_keys:
+                raise ValueError(
+                    "`angle_limits` must be a dictionary with 'min' and 'max' keys."
+                )
+            self._angle_limits = units.AngleRange(**angle_limits)
+        else:
+            raise TypeError(f"Invalid angle_limits type ({type(angle_limits)})")
 
     @property
     def axis(self) -> Axes:
@@ -87,7 +94,6 @@ class RasterScanner(HardwareInterface):
         If amplitude is not adjustable, implementations should raise 
         NotImplementedError in setter.
         """
-        pass
 
     @amplitude.setter
     @abstractmethod
@@ -102,7 +108,6 @@ class RasterScanner(HardwareInterface):
         If frequency is not adjustable, implementations should raise 
         NotImplementedError in setter.
         """
-        pass
 
     @frequency.setter
     @abstractmethod
@@ -118,7 +123,6 @@ class RasterScanner(HardwareInterface):
         If waveform is not adjustable, implementations should raise 
         NotImplementedError in setter.
         """
-        pass
 
     @waveform.setter
     @abstractmethod
@@ -269,12 +273,12 @@ class PolygonScanner(RasterScanner):
         return self._facet_count
 
     @property
-    def amplitude(self) -> units.AngleRange:
+    def amplitude(self) -> units.Angle:
         theta = 360 / self.facet_count
-        return units.AngleRange(min=f"{-theta} deg", max=f"{theta} deg")
+        return units.Angle(f"{theta} deg")
 
     @amplitude.setter
-    def amplitude(self, _):
+    def amplitude(self, value: units.Angle):
         raise NotImplementedError("Amplitude is not adjustable for polygonal scanners.")
 
     @property
@@ -322,7 +326,7 @@ class GalvoScanner(RasterScanner):
             self.flyback_time = None
         
         if not isinstance(invert, bool):
-            raise ValueError(f"GalvoScanner invert argument must be boolean")
+            raise TypeError("GalvoScanner invert argument must be boolean")
         self._invert = invert
 
         # Validate sample rate
@@ -386,7 +390,7 @@ class GalvoScanner(RasterScanner):
         self._offset = offset
 
     @property
-    def frequency(self) -> float:
+    def frequency(self) -> units.Frequency:
         """
         The scanner frequency.
         """
@@ -413,7 +417,7 @@ class GalvoScanner(RasterScanner):
     @waveform.setter
     def waveform(self, new_waveform: Waveforms):
         if not isinstance(new_waveform, Waveforms):
-            raise ValueError(
+            raise TypeError(
                 f"Invalid  waveform type {new_waveform}. "
                 f"Valid options: {[w.value for w in Waveforms]}."
             )
@@ -446,7 +450,7 @@ class GalvoScanner(RasterScanner):
 
         # Validate
         if not isinstance(new_ramp_time_fraction, float):
-            raise ValueError("`duty_cycle` must be a float value.")
+            raise TypeError("`duty_cycle` must be a float value.")
         if not (0.0 < new_ramp_time_fraction <= 1.0):
             raise ValueError("`duty_cycle` must be between 0 and 1 (upper limit inclusive).")
         
@@ -461,7 +465,7 @@ class ObjectiveZScanner(LinearStage):
     Dirigo definition of a scanner.
     """
     attr_name = "objective_z_scanner"
-    VALID_AXES = {Axes.Z}
+    VALID_AXES: ClassVar = {Axes.Z}
     
     def __init__(self, **kwargs):
         super().__init__(axis="z", **kwargs)

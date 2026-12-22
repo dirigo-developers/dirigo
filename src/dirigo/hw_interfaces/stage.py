@@ -1,3 +1,4 @@
+from typing import ClassVar
 from dataclasses import dataclass
 from functools import cached_property
 from abc import abstractmethod
@@ -174,7 +175,7 @@ class LinearStage(Stage):
     """
     Abstract linear stage with a configurable Dirigo coordinate frame.
     """
-    VALID_AXES = {'x', 'y', 'z'}
+    VALID_AXES: ClassVar = {'x', 'y', 'z'}
 
     def __init__(
         self,
