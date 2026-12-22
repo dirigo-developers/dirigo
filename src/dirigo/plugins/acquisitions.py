@@ -258,7 +258,7 @@ class SampleAcquisitionSpec(AcquisitionSpec):
     def __init__(
         self,
         record_length: int,
-        digitizer_profile: str = "default_digitizer_profile",
+        digitizer_profile: str = "default_profile",
         trigger_delay: int = 0,
         records_per_buffer: int = 8,
         buffers_per_acquisition: float = float('inf'),
