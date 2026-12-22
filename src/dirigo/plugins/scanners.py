@@ -253,7 +253,7 @@ class GalvoScannerViaNI(GalvoScanner):
             self._analog_control_range = analog_control_range
         elif isinstance(analog_control_range, str):
             try:
-                self._analog_control_range = analog_control_range
+                self._analog_control_range = units.VoltageRange(analog_control_range)
             except ValueError:
                 raise ValueError(
                     f"Invalid analog_control_range. Got (str): {analog_control_range}"
