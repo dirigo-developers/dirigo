@@ -1,24 +1,29 @@
 import threading
-from functools import cached_property, cache
-from typing import cast
-
-import numpy as np
+from functools import cache, cached_property
+from typing import ClassVar, cast
 
 import nidaqmx
-import nidaqmx.system
 import nidaqmx.errors
-from nidaqmx.stream_writers import AnalogMultiChannelWriter
+import nidaqmx.system
+import numpy as np
 from nidaqmx.constants import (
-    AcquisitionType, RegenerationMode, LineGrouping, ProductCategory
+    AcquisitionType,
+    LineGrouping,
+    ProductCategory,
+    RegenerationMode,
 )
+from nidaqmx.stream_writers import AnalogMultiChannelWriter
 
 from dirigo.components import units
-from dirigo.hw_interfaces.scanner import (Waveforms,
-    GalvoScanner, ResonantScanner, PolygonScanner,
-    FastRasterScanner, SlowRasterScanner,
-)
 from dirigo.hw_interfaces import digitizer as dgtz
-
+from dirigo.hw_interfaces.scanner import (
+    FastRasterScanner,
+    GalvoScanner,
+    PolygonScanner,
+    ResonantScanner,
+    SlowRasterScanner,
+    Waveforms,
+)
 
 
 def get_device(device_name: str) -> nidaqmx.system.Device:
@@ -77,10 +82,9 @@ def validate_ni_channel(channel_name: str) -> str:
     return channel_name
 
 
-
 class CounterRegistry:
-    _available_counters: list[str] = []
-    _in_use: set[str] = set()
+    _available_counters: ClassVar[list[str]] = []
+    _in_use: ClassVar[set[str]] = set()
     _initialized: bool = False
     _device_name: str | None = None
 
@@ -159,13 +163,13 @@ class ResonantScannerViaNI(ResonantScanner, FastRasterScanner):
 
         # Validate the analog control range
         if not isinstance(analog_control_range, dict):
-            raise ValueError(
+            raise TypeError(
                 "analog_control_range must be a dictionary."
             )
         missing_keys = {'min', 'max'} - analog_control_range.keys()
         if missing_keys:
             raise ValueError(
-                f"analog_control_range must have 'min' and 'max' keys."
+                "analog_control_range must have 'min' and 'max' keys."
             )
         self._analog_control_range = units.VoltageRange(**analog_control_range)
 
@@ -183,7 +187,7 @@ class ResonantScannerViaNI(ResonantScanner, FastRasterScanner):
     def amplitude(self, new_ampl: units.Angle):
         """Set the peak-to-peak amplitude."""
         if not isinstance(new_ampl, units.Angle):
-            raise ValueError(
+            raise TypeError(
                 f"`amplitude` must be set with Angle object. Got {type(new_ampl)}"
             )
 
@@ -236,7 +240,7 @@ class GalvoScannerViaNI(GalvoScanner):
     AO_RATE_LIMIT = units.SampleRate("500 kS/s") # beyond this rate is unnecessary for driving galvos
     def __init__(self, 
                  analog_control_channel: str, # e.g. 'Dev1/ao1'
-                 analog_control_range: dict, # e.g. {'min': '-10 V', 'max': '10 V'}
+                 analog_control_range: dict | str | units.VoltageRange, # e.g. {'min': '-10 V', 'max': '10 V'}
                  **kwargs):
         
         super().__init__(**kwargs) # Sets axis & scan angle range
@@ -245,14 +249,26 @@ class GalvoScannerViaNI(GalvoScanner):
         device_name = self._analog_control_channel.split('/')[0]
         self._device = get_device(device_name)
 
-        if not isinstance(analog_control_range, dict):
-            raise ValueError("`analog_control_range` must be a dictionary.")
-        missing_keys = {'min', 'max'} - analog_control_range.keys()
-        if missing_keys:
-            raise ValueError(
-                f"`analog_control_range` must be a dictionary with 'min' and 'max' keys."
+        if isinstance(analog_control_range, units.VoltageRange):
+            self._analog_control_range = analog_control_range
+        elif isinstance(analog_control_range, str):
+            try:
+                self._analog_control_range = analog_control_range
+            except ValueError:
+                raise ValueError(
+                    f"Invalid analog_control_range. Got (str): {analog_control_range}"
+                )
+        elif isinstance(analog_control_range, dict):
+            missing_keys = {'min', 'max'} - analog_control_range.keys()
+            if missing_keys:
+                raise ValueError(
+                    "`analog_control_range` must be a dictionary with 'min' and 'max' keys."
+                )
+            self._analog_control_range = units.VoltageRange(**analog_control_range)
+        else:
+            raise TypeError(
+                f"Invalid analog_control_range type ({type(analog_control_range)})"
             )
-        self._analog_control_range = units.VoltageRange(**analog_control_range)
 
         self._ao_task: nidaqmx.Task | None = None
         self._active = False
