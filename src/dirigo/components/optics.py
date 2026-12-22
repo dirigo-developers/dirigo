@@ -4,10 +4,12 @@ from dirigo.components import io, units
 
 
 class LaserScanningOptics: 
-    def __init__(self, 
-                 objective_focal_length: str, 
-                 relay_magnification: float,
-                 orientation: Literal['upright', 'inverted']) -> None:
+    def __init__(
+        self, 
+        objective_focal_length: str, 
+        relay_magnification: float,
+        orientation: Literal['upright', 'inverted'] = 'upright',
+    ) -> None:
         """
         fast_axis_correction (float): extends scan by factor to correct mag error
         """
