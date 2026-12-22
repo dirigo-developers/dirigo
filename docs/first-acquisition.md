@@ -40,7 +40,8 @@ before the script calls `acquisition.start()`.
 ```
 
 Download {download}`first_acquisition.py <../examples/first_acquisition.py>`. With 
-`dirigo-env` activated, run this command from the folder where you saved the script.
+`dirigo-env` activated, run this command from the folder where you saved the script. 
+There may be a several-second delay the first time this is run.
 
 ```bat
 python first_acquisition.py

@@ -4,7 +4,7 @@
 **Documentation in progress:** Some content may change.
 ```
 
-This guide uses Miniforge and Python 3.13 on Windows.
+This guide uses Miniforge and Python 3.14 on Windows.
 
 ## Create a Python environment
 
@@ -12,7 +12,7 @@ Install Miniforge from the [conda-forge download page](https://conda-forge.org/d
 Open **Miniforge Prompt** from the Start menu and run the following commands:
 
 ```bat
-conda create --name dirigo-env python=3.13 pip
+conda create --name dirigo-env python=3.14 pip
 conda activate dirigo-env
 ```
 
