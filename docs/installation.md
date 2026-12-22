@@ -1,7 +1,7 @@
 # Installation
 
 ```{warning}
-**Documentation in progress:** Some content is placeholder text and may change.
+**Documentation in progress:** Some content may change.
 ```
 
 This guide uses Miniforge and Python 3.13 on Windows.
@@ -9,19 +9,22 @@ This guide uses Miniforge and Python 3.13 on Windows.
 ## Create a Python environment
 
 Install Miniforge from the [conda-forge download page](https://conda-forge.org/download/).
-Open **Miniforge Prompt** from the Start menu and run:
+Open **Miniforge Prompt** from the Start menu and run the following commands:
 
 ```bat
 conda create --name dirigo-env python=3.13 pip
 conda activate dirigo-env
 ```
 
+Be sure to perform all subsequent installation steps with `dirigo-env` active.
+
 ## Install Dirigo
 
 ### Install from PyPI (recommended)
 
 ```{warning}
-**Release in progress:** Please wait for PyPI release version 0.3.22.
+This guide applies to Dirigo 0.3.22. Until that release is available on
+PyPI, use **Install from source** to follow this guide.
 ```
 
 Install the published release.
@@ -39,18 +42,42 @@ git clone https://github.com/dirigo-developers/dirigo.git
 pip install -e .\dirigo
 ```
 
+
 ## Set up your microscope
 
-Use the {doc}`Hardware compatibility <hardware-compatibility>` page to find
-the officially supported plugins for your hardware. Follow the installation
-instructions for each plugin you need, using your active `dirigo-env` environment.
+### Install hardware plugins
 
-Initialize the default settings and open the configuration folder.
+Find your devices in {doc}`Hardware compatibility <hardware-compatibility>`. For any 
+device that needs a separate plugin, follow its installation instructions in the plugin 
+README.
+
+### Install NI-DAQmx
+
+If not already installed, install the National Instruments NI-DAQmx driver. Run the 
+following command and follow the installer prompts.
+
+```bat
+python -m nidaqmx installdriver
+```
+
+In the installer, select **NI-DAQmx Runtime with Configuration Support**
+to include NI Measurement & Automation Explorer (NI MAX). All other additional items 
+can be skipped.
+
+After installation, open NI MAX and verify that your DAQ device appears in the left columnn, My System -> Device and Interfaces.
+
+### Configure your hardware
+
+Initialize the Dirigo settings directory.
 
 ```bat
 dirigo-init
-dirigo-config-folder
 ```
 
-Edit `system_config.toml` to match your microscope hardware. Once your system
-is configured, continue to {doc}`first-acquisition`.
+Open `system_config.toml` from the location shown by `dirigo-init`. Start with one of 
+the configurations in {doc}`Minimal system configuration <minimal-system-config>` and 
+adapt it to your microscope. For device-specific configuration settings, see
+{doc}`Configuring built-in hardware plugins <built-in-hardware>` or the README for the 
+plugin you installed.
+
+Once your hardware is configured, continue to {doc}`first-acquisition`.

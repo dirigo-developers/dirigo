@@ -11,5 +11,7 @@ Dirigo is a Python library for acquiring and processing data from laser scanning
 
 hardware-compatibility
 installation
+minimal-system-config
 first-acquisition
+built-in-hardware
 ```
