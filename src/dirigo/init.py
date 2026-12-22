@@ -13,7 +13,7 @@ line_width = "1.0 mm"
 frame_height = "1.0 mm"
 pixel_size = "1.0 μm"
 line_duty_cycle = 0.9
-frames_per_acquisition = 3
+frames_per_acquisition = 1
 """
 
 DIGITIZER_TEXT = """\

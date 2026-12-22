@@ -9,7 +9,7 @@ from dirigo.plugins.acquisitions import FrameAcquisition
 
 
 def main() -> None:
-    spec = FrameAcquisition.get_specification("first_acquisition")
+    spec = FrameAcquisition.get_specification("first-image")
 
     diri = Dirigo()
 
