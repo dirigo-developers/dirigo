@@ -1,6 +1,3 @@
-print('importing dirigo')
+from .components import io, units
 
-from .components import units, io
-
-
-__all__ = ["units", "io"]
+__all__ = ["io", "units"]
