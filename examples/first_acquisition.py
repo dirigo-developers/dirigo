@@ -26,8 +26,9 @@ def main() -> None:
         diri.start()
         diri.join(timeout=30)
 
-    except (Exception, KeyboardInterrupt):  # noqa: BLE001
+    except (Exception, KeyboardInterrupt):
         diri.stop()
+        raise
 
     path = writer.last_saved_file_path
     frame_count = spec.frames_per_acquisition
