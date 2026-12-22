@@ -1,4 +1,4 @@
-from typing import Literal, Optional
+from typing import Literal
 
 from dirigo.components import io, units
 
@@ -40,12 +40,9 @@ class LaserScanningOptics:
     @property
     def orientation(self) -> Literal['upright', 'inverted']:
         """Returns the orientation of the optical path in relation to the stage."""
-        return self._orientation # type: ignore
+        return self._orientation
 
-    def scan_angle_to_object_position(self, 
-                                      angle: units.Angle, 
-                                      axis: Optional[str] = None
-                                      ) -> units.Position:
+    def scan_angle_to_object_position(self, angle: units.Angle) -> units.Position:
         """
         Return the focus position for a certain scanner angle (optical).
 
@@ -55,8 +52,7 @@ class LaserScanningOptics:
         position = float(objective_angle) * self.objective_focal_length
         return units.Position(position)
 
-    def object_position_to_scan_angle(self, 
-                                      position: units.Position) -> units.Angle:
+    def object_position_to_scan_angle(self, position: units.Position) -> units.Angle:
         """
         Return the scanner angle (optical) required for a certain focus position.
 
@@ -75,7 +71,7 @@ class CameraOptics:
     def __init__(
         self, 
         magnification: float,
-        orientation: Literal['upright', 'inverted'],
+        orientation: Literal['upright', 'inverted'] = 'upright',
         focal_length: str | None = None,
         f_number: str | None = None, # use format like '1/5.6'
         **kwargs
@@ -86,8 +82,15 @@ class CameraOptics:
         if orientation not in ['upright', 'inverted']:
             raise ValueError(f"Unsupported optics orientation, {orientation}")
         self._orientation = orientation
-        self._focal_length = units.Position(focal_length)
-        self._f_number = f_number
+
+        if focal_length is not None:
+            self._focal_length = units.Position(focal_length)
+        else:
+            self._focal_length = None
+        if f_number is not None:
+            self._f_number = f_number
+        else:
+            self._f_number = None
         
         self.stage_camera_angle = io.load_stage_camera_angle()
 
