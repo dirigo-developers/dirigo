@@ -12,7 +12,7 @@ Install Miniforge from the [conda-forge download page](https://conda-forge.org/d
 Open **Miniforge Prompt** from the Start menu and run the following commands:
 
 ```bat
-conda create --name dirigo-env python=3.14 pip
+conda create --name dirigo-env python=3.14
 conda activate dirigo-env
 ```
 
@@ -23,7 +23,7 @@ Be sure to perform all subsequent installation steps with `dirigo-env` active.
 ### Install from PyPI (recommended)
 
 ```{warning}
-This guide applies to Dirigo 0.3.22. Until that release is available on
+This guide applies to Dirigo 0.3.21. Until that release is available on
 PyPI, use **Install from source** to follow this guide.
 ```
 
