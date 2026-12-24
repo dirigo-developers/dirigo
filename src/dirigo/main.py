@@ -117,7 +117,7 @@ class Dirigo:
         if group == "acquisition":
             spec = kw.pop("spec", None)
             if isinstance(spec, str) or spec is None:
-                spec = cls.get_specification(spec_name=spec or "default")
+                spec = cls.get_specification(spec_name=spec or "default_spec")
             obj = cls(self.hw, self.system_config, spec, **kw)
 
         elif group == "loader":

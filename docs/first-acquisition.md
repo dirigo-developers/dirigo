@@ -11,19 +11,15 @@ running the example, complete {doc}`installation` and adapt the
 
 ## Set up the frame specification
 
-In the settings directory shown by `dirigo-init`, copy the default frame specification to 
-`first-image.toml` in the same folder. Set the field of view and pixel dimensions for 
-your microscope, then update the setting:
+In the settings directory shown by `dirigo-init`, copy the default frame specification, 
+`default_spec.toml` to `first_acquisition_spec.toml` in the same folder. Set the field of
+view and pixel dimensions for your microscope, then update the setting:
 
 ```toml
 frames_per_acquisition = 3
 ```
 
-For galvo-galvo scanning, additionally enter a pixel dwell time.
-
-```toml
-pixel_time = "5 μs"
-```
+For res-galvo scanning, remove or comment out the `pixel_time` setting.
 
 If you saved your digitizer profile under a name other than `default_profile.toml`, add 
 a setting with its filename (without `.toml`).

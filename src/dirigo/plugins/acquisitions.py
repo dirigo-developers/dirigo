@@ -282,7 +282,7 @@ class SampleAcquisitionSpec(AcquisitionSpec):
         elif isinstance(buffers_per_acquisition, int) and buffers_per_acquisition > 0:
             self.buffers_per_acquisition = buffers_per_acquisition
         else:
-            raise ValueError(f"`buffers_per_acquisition` must be 'inf' or > 0.")
+            raise ValueError("`buffers_per_acquisition` must be 'inf' or > 0.")
 
         self.buffers_allocated = buffers_allocated
 

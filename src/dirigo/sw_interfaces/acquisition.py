@@ -1,25 +1,27 @@
-from typing import TYPE_CHECKING, Type, List, Optional
+import queue
+import uuid
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-import uuid
-import queue
+from typing import TYPE_CHECKING
 
 import numpy as np
 
-from dirigo.sw_interfaces.worker import Worker, Product
-from dirigo.hw_interfaces.hw_interface import HardwareInterface
-from dirigo.components.io import load_toml, SystemConfig
+from dirigo.components.io import SystemConfig, load_toml
 from dirigo.components.units import RangeWithUnits
+from dirigo.hw_interfaces.hw_interface import HardwareInterface
+from dirigo.sw_interfaces.worker import Product, Worker
 
 if TYPE_CHECKING:
-    from dirigo.components.hardware import Hardware#, NotConfiguredError, HardwareError
-from dirigo.components.hardware import NotConfiguredError, HardwareError
+    from dirigo.components.hardware import (
+        Hardware,  #, NotConfiguredError, HardwareError
+    )
+from dirigo.components.hardware import HardwareError, NotConfiguredError
 
 
 class AcquisitionSpec:
     """Base class for an acquisition specification ('spec')."""
 
-    def to_dict(self, skip: Optional[list[str]] = None) -> dict:
+    def to_dict(self, skip: list[str] | None = None) -> dict:
         """Return a JSON-ready dict containing *public* instance fields."""
         def make_jsonable(obj):
             if obj is None or isinstance(obj, (bool, int, float, str)):
@@ -51,11 +53,11 @@ class AcquisitionProduct(Product):
     """
 
     __slots__ = (
-        "timestamps", 
+        "depth_index",
         "positions",
         "sequence_index",
         "strip_index",
-        "depth_index",
+        "timestamps",
         "volume_index",
     )
 
@@ -100,10 +102,10 @@ class Acquisition(AcquisitionWorker):
     """
     Dirigo interface for data acquisition worker thread.
     """
-    required_resources: List[Type[HardwareInterface]] = [] # The first object should be the data capture device (digitizer, camera, etc)
-    optional_resources: List[Type[HardwareInterface]] = []
+    required_resources: list[type[HardwareInterface]] = [] # The first object should be the data capture device (digitizer, camera, etc)
+    optional_resources: list[type[HardwareInterface]] = []
     spec_location: Path
-    Spec: Type[AcquisitionSpec] = AcquisitionSpec
+    Spec: type[AcquisitionSpec] = AcquisitionSpec
     
     def __init__(self, 
                  hw: "Hardware", 
@@ -141,7 +143,7 @@ class Acquisition(AcquisitionWorker):
                     f"Optional {iface.__name__} failed to initialize: {exc}"
                 ) from exc
             
-    def _instantiate(self, iface: Type[HardwareInterface]):
+    def _instantiate(self, iface: type[HardwareInterface]):
         attr = iface.attr()
         try:
             return getattr(self.hw, attr) # triggers lazy instantiation

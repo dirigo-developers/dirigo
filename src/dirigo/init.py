@@ -7,18 +7,19 @@ SYSTEM_CONFIG_TEXT = """\
 # Fill this in for your system.
 """
 
+DIGITIZER_TEXT = """\
+# Default digitizer profile
+# Fill this in.
+"""
+
 FRAME_ACQ_TEXT = """\
 bidirectional_scanning = false
 line_width = "1.0 mm"
 frame_height = "1.0 mm"
 pixel_size = "1.0 μm"
+pixel_time = "5 μs" # remove for res-galvo scanning
 line_duty_cycle = 0.9
 frames_per_acquisition = 1
-"""
-
-DIGITIZER_TEXT = """\
-# Default digitizer profile
-# Fill this in.
 """
 
 
@@ -35,7 +36,7 @@ def main() -> int:
     config_path = io.config_path(ensure_exists=False)
 
     system_config_path = config_path / "system_config.toml"
-    frame_acq_path = config_path / "acquisition" / "frame" / "default.toml"
+    frame_acq_path = config_path / "acquisition" / "frame" / "default_spec.toml"
     digitizer_path = config_path / "digitizer" / "default_profile.toml"
 
     config_path.mkdir(parents=True, exist_ok=True)   
