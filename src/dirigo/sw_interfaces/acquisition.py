@@ -1,3 +1,4 @@
+import datetime
 import queue
 import uuid
 from collections.abc import Mapping, Sequence
@@ -18,25 +19,28 @@ if TYPE_CHECKING:
 from dirigo.components.hardware import HardwareError, NotConfiguredError
 
 
+def make_jsonable(obj):
+    if obj is None or isinstance(obj, (bool, int, float, str)):
+        return obj
+    if isinstance(obj, RangeWithUnits):
+        return {
+            "min": make_jsonable(obj.min),
+            "max": make_jsonable(obj.max),
+        }
+    if isinstance(obj, (datetime.datetime, datetime.time, datetime.date)):
+        return obj.isoformat()
+    if isinstance(obj, Mapping):
+        return {k: make_jsonable(v) for k, v in obj.items()}
+    if isinstance(obj, Sequence) and not isinstance(obj, (str, bytes)):
+        return [make_jsonable(v) for v in obj]
+    return str(obj) # fallback
+
+
 class AcquisitionSpec:
     """Base class for an acquisition specification ('spec')."""
 
     def to_dict(self, skip: list[str] | None = None) -> dict:
         """Return a JSON-ready dict containing *public* instance fields."""
-        def make_jsonable(obj):
-            if obj is None or isinstance(obj, (bool, int, float, str)):
-                return obj
-            if isinstance(obj, RangeWithUnits):
-                return {
-                    "min": make_jsonable(obj.min),
-                    "max": make_jsonable(obj.max),
-                }
-            if isinstance(obj, Mapping):
-                return {k: make_jsonable(v) for k, v in obj.items()}
-            if isinstance(obj, Sequence) and not isinstance(obj, (str, bytes)):
-                return [make_jsonable(v) for v in obj]
-            return str(obj)                 # fallback
-
         return {
             name: make_jsonable(val)
             for name, val in self.__dict__.items()

@@ -1,3 +1,4 @@
+import datetime
 import math
 import threading
 import time
@@ -36,6 +37,7 @@ from dirigo.sw_interfaces.acquisition import (
     Acquisition,
     AcquisitionProduct,
     AcquisitionSpec,
+    make_jsonable,
 )
 
 TWO_PI = 2 * math.pi 
@@ -94,6 +96,7 @@ class LineAcquisitionRuntimeInfo:
     """
     Makes runtime LineAcquisition info and parameters available.
     """
+    start_time: datetime.datetime | None
     line_rate: units.Frequency
     scanner_amplitude: units.Angle
     laser_wavelength: units.Position | None
@@ -143,6 +146,7 @@ class LineAcquisitionRuntimeInfo:
             line_gradient = LineGradient()
         
         return cls(
+            start_time=datetime.datetime.now(),
             line_rate=acquisition.hw.fast_raster_scanner.frequency,
             scanner_amplitude=acquisition.hw.fast_raster_scanner.amplitude,
             laser_wavelength=wavelength,
@@ -158,6 +162,11 @@ class LineAcquisitionRuntimeInfo:
     
     @classmethod
     def from_dict(cls, d: dict):
+        try:
+            st = datetime.datetime.fromisoformat(d.get("start_time"))
+        except TypeError:
+            st = None
+
         laser_wavelength = d.get("laser_wavelength", None)
         if laser_wavelength is not None:
             laser_wavelength = units.Position(laser_wavelength)
@@ -188,6 +197,7 @@ class LineAcquisitionRuntimeInfo:
             )
 
         return cls(
+            start_time=st,
             line_rate=units.Frequency(d['line_rate']),
             scanner_amplitude=units.Angle(d['scanner_amplitude']),
             laser_wavelength=laser_wavelength,
@@ -206,7 +216,11 @@ class LineAcquisitionRuntimeInfo:
     
     def to_dict(self) -> dict:
         """Make dictionary for serialization."""
-        return asdict(self)
+        return {
+            name: make_jsonable(val)
+            for name, val in self.__dict__.items()
+            if not name.startswith("_")
+        }
 
 
 @dataclass
