@@ -1,6 +1,6 @@
 """Acquire three reconstructed raster frames and save them in one TIFF."""
 
-from uuid import uuid4
+from datetime import datetime
 
 import tifffile
 
@@ -21,7 +21,7 @@ def main() -> None:
     writer = diri.make_writer(
         name="tiff",
         upstream=processor,
-        basename=f"first_image_{uuid4().hex}",
+        basename=f"first_image_{datetime.now().strftime("%Y-%m-%dT%H-%M-%S")}",
         max_frames_per_file=100,
     )
 
