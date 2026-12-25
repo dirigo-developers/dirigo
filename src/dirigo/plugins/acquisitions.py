@@ -225,6 +225,7 @@ class LineAcquisitionRuntimeInfo:
 
 @dataclass
 class CameraAcquisitionRuntimeInfo:
+    start_time: datetime.datetime | None
     camera_bit_depth: int
     n_channels: int
     frame_grabber_bytes_per_pixel: int | None = None
@@ -241,18 +242,25 @@ class CameraAcquisitionRuntimeInfo:
         )
 
         return cls(
-            camera_bit_depth                = acq.hw.line_camera.bit_depth,
-            n_channels                      = 3 if fg_bpp > 2 else 1, # either RGB or 8-16 bit mono
-            frame_grabber_bytes_per_pixel   = fg_bpp,
-            stage_camera_angle              = acq.hw.camera_optics.stage_camera_angle
+            start_time=datetime.datetime.now(),
+            camera_bit_depth=acq.hw.line_camera.bit_depth,
+            n_channels=3 if fg_bpp > 2 else 1, # either RGB or 8-16 bit mono
+            frame_grabber_bytes_per_pixel=fg_bpp,
+            stage_camera_angle=acq.hw.camera_optics.stage_camera_angle,
         )
 
     @classmethod
     def from_dict(cls, d: dict):
+        try:
+            st = datetime.datetime.fromisoformat(d.get("start_time"))
+        except TypeError:
+            st = None
+            
         return cls(
-            camera_bit_depth                = int(d['camera_bit_depth']),
-            n_channels                      = int(d["n_channels"]),
-            frame_grabber_bytes_per_pixel   = (
+            start_time=st,
+            camera_bit_depth=int(d['camera_bit_depth']),
+            n_channels=int(d["n_channels"]),
+            frame_grabber_bytes_per_pixel=(
                 int(d["frame_grabber_bytes_per_pixel"])
                 if d.get("frame_grabber_bytes_per_pixel") is not None
                 else None
@@ -262,9 +270,11 @@ class CameraAcquisitionRuntimeInfo:
     
     def to_dict(self) -> dict:
         """Make dictionary for serialization."""
-        # keep it lean: drop keys whose value is still None
-        obj = asdict(self)
-        return {k: v for k, v in obj.items() if v is not None}
+        return {
+            name: make_jsonable(val)
+            for name, val in self.__dict__.items()
+            if not name.startswith("_")
+        }
 
 
 # ---------- 0-D acquisitions ----------
