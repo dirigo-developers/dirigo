@@ -346,18 +346,15 @@ class FrameDisplay(Display):
         return self._transfer_function.slug
     
     @transfer_function_name.setter
-    def transfer_function_name(self, value: str | tuple[str, float]):
+    def transfer_function_name(self, value: str | dict[str, float]):
         if isinstance(value, tuple):
-            name, param = value
-            kwargs = {"value": param}
+            name, kwargs = value
         else:
             name = value
             kwargs = {}
 
-        self._transfer_function = load_transfer_function(
-            name    = name,
-            params  = kwargs
-        )
+        self._transfer_function = load_transfer_function(name, **kwargs)
+
         self._update_tf_lut()
 
     def _work(self):
