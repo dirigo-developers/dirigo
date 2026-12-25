@@ -327,8 +327,9 @@ class RasterFrameProcessor(Processor[Acquisition]):
     @cached_property
     def _temporal_edges(self) -> np.ndarray:
         """Pixel edges in time for a normalized scan period, 0.0-1.0"""
+        spec = self._spec
 
-        ldc = self._spec.line_duty_cycle
+        ldc = spec.line_duty_cycle
 
         if 'resonant' in self._acquisition.system_config.fast_raster_scanner['type'].lower():
             # Desired reconstructed image field, expressed in the nominal
@@ -341,7 +342,7 @@ class RasterFrameProcessor(Processor[Acquisition]):
             x_edges = np.linspace(
                 field_limit,
                 -field_limit,
-                self._spec.pixels_per_line + 1,
+                spec.pixels_per_line + 1,
                 dtype=np.float64,
             )
 
@@ -365,27 +366,30 @@ class RasterFrameProcessor(Processor[Acquisition]):
             temporal_edges = np.arccos(u_edges) / TWO_PI
 
         else:
-            # Duty cycle needs to be slightly adjusted to reflect pixel period rounding.
-            ldc_corrected = self._spec.pixels_per_line / round(
-                self._spec.pixels_per_line / ldc
-            )
+            if spec.pixel_time is None:
+                raise RuntimeError("pixel_time must be a time object for galvo-galvo scanning")
+            
+            # Duty cycle needs to be slightly adjusted to reflect record length rounding
+            line_period = 1 / self._acquisition.runtime_info.line_rate
+            time_active =  spec.pixels_per_line * spec.pixel_time
+            ldc_corrected = time_active / line_period
 
-            if self._spec.bidirectional_scanning:
+            if spec.bidirectional_scanning:
                 pixel_edges = np.linspace(
                     start=(1 - ldc_corrected) / 4,
                     stop=0.5 - (1 - ldc_corrected) / 4,
-                    num=self._spec.pixels_per_line + 1,
+                    num=spec.pixels_per_line + 1,
                 )
             else:
                 pixel_edges = np.linspace(
                     start=0,
                     stop=ldc_corrected,
-                    num=self._spec.pixels_per_line + 1,
+                    num=spec.pixels_per_line + 1,
                 )
 
             temporal_edges = pixel_edges
 
-        if self._spec.bidirectional_scanning:
+        if spec.bidirectional_scanning:
             temporal_edges = np.vstack([
                 temporal_edges,
                 1.0 - temporal_edges,
