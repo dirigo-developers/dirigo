@@ -222,6 +222,7 @@ class RasterFrameProcessor(Processor[Acquisition]):
         self._fixed_trigger_delay = runtime_info.digitizer_trigger_offset
 
         if "galvo" in system_config.fast_raster_scanner['type'].lower():
+            self._fast_scanner_frequency = self._acquisition.runtime_info.line_rate
             delay = units.Time(system_config.fast_raster_scanner['input_delay'])
             self._trigger_error = delay * self._sample_clock_rate
             
@@ -240,13 +241,13 @@ class RasterFrameProcessor(Processor[Acquisition]):
                 self._initial_trigger_error = None
                 self._trigger_error = 0            
 
-            if self._spec.bidirectional_scanning:
-                # Preallocate a cropping buffer for bidi acquisitions
-                lines_per_frame = self.processed_shape[0]
-                n = 2**int(np.log2(self.samples_per_period/2 - 2*self._fixed_trigger_delay))
-                self._cropped = np.zeros((lines_per_frame, n), dtype=np.float32) # preallocate
-            else:
-                self._cropped = None
+        if self._spec.bidirectional_scanning:
+            # Preallocate a cropping buffer for bidi acquisitions
+            lines_per_frame = self.processed_shape[0]
+            n = 2**int(np.log2(self.samples_per_period/2 - 2*self._fixed_trigger_delay))
+            self._cropped = np.zeros((lines_per_frame, n), dtype=np.float32) # preallocate
+        else:
+            self._cropped = None
 
         self._scaling_factor = 2 ** (
             self._bits_precision - runtime_info.digitizer_bit_depth
@@ -510,10 +511,7 @@ class RasterFrameProcessor(Processor[Acquisition]):
         """
         The exact number of digitizer samples per fast raster scanner period.
         """
-        if hasattr(self, "_fast_scanner_frequency"):
-            return float(self._sample_clock_rate / self._fast_scanner_frequency)
-        else:
-            return self._acquisition.product_shape[1]
+        return float(self._sample_clock_rate / self._fast_scanner_frequency)
     
     @property
     def data_range(self):
