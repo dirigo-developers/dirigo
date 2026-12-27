@@ -8,6 +8,8 @@ Acquire three raster frames and save the reconstructed images in a single TIFF. 
 running the example, complete {doc}`installation` and adapt the 
 {doc}`minimal-system-config` to your microscope.
 
+You can run this example without a sample.
+
 
 ## Set up the frame specification
 
@@ -28,6 +30,16 @@ a setting with its filename (without `.toml`).
 digitizer_profile = "alt_profile"
 ```
 
+## Choose where to save data (optional)
+
+By default, Dirigo saves data in the `Dirigo` subfolder of your Documents folder. To use 
+a different location, create `writing.toml` next to `system_config.toml` and set 
+`data_path` to an absolute path:
+
+```toml
+data_path = 'D:\Microscopy\Data'
+```
+
 ## Run the scan
 
 ```{important}
@@ -44,4 +56,9 @@ python first_acquisition.py
 ```
 
 The script prints the TIFF path and array shape after the file is written. Open the TIFF 
-and check that all three frames show the expected field of view.
+and check that it contains three frames with the pixel dimensions you specified.
+
+
+
+Once you’ve verified the TIFF, continue to the {doc}`Reference GUI <gui>` to try live 
+imaging.

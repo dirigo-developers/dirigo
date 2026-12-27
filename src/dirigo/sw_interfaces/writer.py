@@ -1,14 +1,13 @@
-from abc import abstractmethod
-from typing import Optional
 import re
+from abc import abstractmethod
 
 import numpy as np
 
 from dirigo import io
-from dirigo.sw_interfaces.worker import Worker
-from dirigo.sw_interfaces.acquisition import Acquisition, AcquisitionProduct, Loader
-from dirigo.sw_interfaces.processor import Processor, ProcessorProduct
+from dirigo.sw_interfaces.acquisition import Acquisition, Loader
 from dirigo.sw_interfaces.display import Display
+from dirigo.sw_interfaces.processor import Processor
+from dirigo.sw_interfaces.worker import Worker
 
 
 class Writer(Worker):
@@ -27,13 +26,13 @@ class Writer(Worker):
             self._processor = None
             self._acquisition = upstream
         else:
-            raise ValueError("Upstream Worker must be either an Acquisition or a Processor")
+            raise TypeError("Upstream Worker must be either an Acquisition or a Processor")
 
         self.basename = basename
         self.number_files = True    # False: disable automatic number postpending
         self.save_path = io.data_path()
         self.save_path.mkdir(parents=True, exist_ok=True)
-        self.file_ext: Optional[str] = None # must be set by concrete class
+        self.file_ext: str | None = None # must be set by concrete class
         self.last_saved_file_path = None
         
         self.frames_per_file: int = 1
@@ -42,12 +41,8 @@ class Writer(Worker):
     @abstractmethod
     def save_data(self, data: np.ndarray):
         """Save an increment of data"""
-        pass
 
-    # def _receive_product(self, block = True, timeout = None) -> AcquisitionProduct | ProcessorProduct:
-    #     return super()._receive_product(block, timeout)
-
-    def _file_path(self, image_index: Optional[int] = None):
+    def _file_path(self, image_index: int | None = None):
         """
         Build an output path that never overwrites an existing file.
 

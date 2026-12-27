@@ -214,7 +214,8 @@ class TiffWriter(Writer):
             if not self._append_file_number:
                 self._fn = self.save_path / f"{self.basename}.{self.file_ext}"
             else:
-                self._fn = self.save_path / f"{self.basename}_{self.files_saved}.{self.file_ext}"
+                # use automatic file numbering
+                self._fn = self._file_path()
             self._writer = tifffile.TiffWriter(self._fn, bigtiff=self._use_big_tiff)
             options['extratags'] = self._extra_tags
 
