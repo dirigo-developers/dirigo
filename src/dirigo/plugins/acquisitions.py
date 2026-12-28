@@ -955,7 +955,7 @@ class FrameAcquisitionSpec(LineAcquisitionSpec):
     def __init__(self, 
                  frame_height: str | units.Position, 
                  frames_per_acquisition: int,
-                 pixel_height: str = "", # leave empty to set pixel height = width
+                 pixel_height: str | units.Position = "", # leave empty to set pixel height = width
                  **kwargs):
         # set some parameters early so line_per_frame property can work properly
         self.pixel_size = kwargs["pixel_size"]
