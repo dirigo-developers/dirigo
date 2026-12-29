@@ -1015,13 +1015,9 @@ class FrameAcquisition(LineAcquisition):
 
     @property
     def _flyback_periods(self) -> int:
-        p: units.Time = 1 / self.hw.fast_raster_scanner.frequency
-        if self.hw.slow_raster_scanner.flyback_time is None:
-            # If flyback time is not available, assume something reasonable
-            flyback_time = 10 * p
-        else:
-            flyback_time = self.hw.slow_raster_scanner.flyback_time
-        return round(flyback_time / p)
+        scan_period: units.Time = 1 / self.hw.fast_raster_scanner.frequency
+        flyback_time = self.hw.slow_raster_scanner.flyback_time
+        return max(1, round(flyback_time / scan_period))
 
     @property
     def _records_per_buffer(self) -> int:

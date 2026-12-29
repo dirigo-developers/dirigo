@@ -52,6 +52,7 @@ analog_control_channel = "Dev1/ao1"
 ao_sample_rate = "500 kS/s"
 external_line_clock_channel = "/Dev1/PFI0"
 frame_clock_channel = "/Dev1/PFI1"
+flyback_time = "4 ms"
 ```
 
 ## Galvo–galvo

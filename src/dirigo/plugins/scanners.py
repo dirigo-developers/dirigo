@@ -316,7 +316,6 @@ class GalvoScannerViaNI(GalvoScanner):
             waveform = (self.amplitude/2) * np.cos(t) + offset # amplitude is pk-pk hence the 1/2
         
         elif self.waveform == Waveforms.LINEAR_UNIDIRECTIONAL:
-            # TODO clean this up
             num_up = round(exact_samples_per_period * self.ramp_time_fraction)
             A = self.amplitude
             F = num_up / waveform_length # fill fraction (aka duty cycle, %scan with usable data)
