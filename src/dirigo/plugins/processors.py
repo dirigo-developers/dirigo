@@ -372,13 +372,17 @@ class RasterFrameProcessor(Processor[Acquisition]):
             
             # Duty cycle needs to be slightly adjusted to reflect record length rounding
             line_period = 1 / self._acquisition.runtime_info.line_rate
-            time_active =  spec.pixels_per_line * spec.pixel_time
+            if spec.bidirectional_scanning:
+                time_active = 2 * spec.pixels_per_line * spec.pixel_time
+            else:
+                time_active = spec.pixels_per_line * spec.pixel_time
             ldc_corrected = time_active / line_period
 
             if spec.bidirectional_scanning:
+                r = (1 - ldc_corrected) / 4
                 pixel_edges = np.linspace(
-                    start=(1 - ldc_corrected) / 4,
-                    stop=0.5 - (1 - ldc_corrected) / 4,
+                    start=r,
+                    stop=0.5 - r,
                     num=spec.pixels_per_line + 1,
                 )
             else:

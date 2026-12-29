@@ -851,4 +851,3 @@ class SlowGalvoScannerViaNI(GalvoScannerViaNI, SlowRasterScanner):
 
             self._ao_task.stop()
             self._ao_task.close()
-

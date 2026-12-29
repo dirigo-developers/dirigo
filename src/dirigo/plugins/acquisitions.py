@@ -2,7 +2,7 @@ import datetime
 import math
 import threading
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from enum import Enum
 from functools import cached_property
 from pathlib import Path
@@ -610,11 +610,7 @@ class LineAcquisition(SampleAcquisition):
             # For galvo scanning, most parameters are adjustable
             if self.spec.pixel_time is None:
                 raise ValueError("Specification must define a pixel (dwell) time.")
-            
-            # if the sample clock rate is unset, then use 1/pixel period
-            if digi.sample_clock.rate is None:          
-                digi.sample_clock.rate = units.SampleRate(1 / self.spec.pixel_time)
-            
+
             fast_scanner.amplitude = optics.object_position_to_scan_angle(
                 self.spec.line_width
             )
@@ -625,6 +621,8 @@ class LineAcquisition(SampleAcquisition):
 
             # Fast axis period should be multiple of digitizer sample resolution
             T_exact = self.spec.pixel_time * self.spec.pixels_per_line / self.spec.line_duty_cycle
+            if self.spec.bidirectional_scanning:
+                T_exact *= 2.0
 
             # Fast axis period should be multiple of ao sample resolution
             dt = units.Time(digi.acquire.record_length_step / fast_scanner._ao_sample_rate) 
@@ -679,10 +677,6 @@ class LineAcquisition(SampleAcquisition):
         # Start scanner & digitizer
         if isinstance(self.hw.fast_raster_scanner, ResonantScanner):
             # fast_scanner.start() # NOTE moved up to __init__
-
-            # pause for a while to allow scanner to reach steady state NOTE this might be redundant now that start occurs in __init__
-            # if hasattr(self.hw.fast_raster_scanner, 'response_time'):
-            #     time.sleep(self.hw.fast_raster_scanner.response_time)
 
             digi.acquire.start() # This includes the buffer allocation
 
