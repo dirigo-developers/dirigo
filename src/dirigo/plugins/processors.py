@@ -166,17 +166,15 @@ def compute_cross_power_spectrum(F: np.ndarray):
 
 
 class RasterFrameProcessor(Processor[Acquisition]):
+    BITS_PRECISION = 16
+
     def __init__(
             self, 
             upstream: LineAcquisition | FrameAcquisition,
-            bits_precision: int = 16,
             auto_background: bool = False,
         ):
         """
         Initialize a raster frame processor worker for the Acquisition worker.
-
-        To change default behavior of computing average for each pixel in 16-
-        bit precision, change the bits_precision argument.
         """
         super().__init__(upstream)
         self._acquisition: LineAcquisition | FrameAcquisition
@@ -185,12 +183,6 @@ class RasterFrameProcessor(Processor[Acquisition]):
         digitizer_profile = upstream.digitizer_profile
         system_config = upstream.system_config # static parameters
         runtime_info = upstream.runtime_info # dynamic parameters
-
-        if (not isinstance(bits_precision, int)) or (bits_precision % 2) or not (8 <= bits_precision <= 16):
-            raise ValueError("Bits precision must be even integer between 8 and 16")
-        elif bits_precision < runtime_info.digitizer_bit_depth:
-            raise ValueError("Bit precision can't be less than the data acquisition device bit depth.")
-        self._bits_precision = bits_precision
         
         # Compute shape
         if isinstance(self._spec, FrameAcquisitionSpec):
@@ -250,7 +242,7 @@ class RasterFrameProcessor(Processor[Acquisition]):
             self._cropped = None
 
         self._scaling_factor = 2 ** (
-            self._bits_precision - runtime_info.digitizer_bit_depth
+            self.BITS_PRECISION - runtime_info.digitizer_bit_depth
         )
 
         self._lags = np.full(shape=(10,), fill_value=np.nan, dtype=np.float32) # to track bidi phase alignment
@@ -525,8 +517,8 @@ class RasterFrameProcessor(Processor[Acquisition]):
         May be higher than the native bit depth of the data capture device.
         """
         return units.IntRange(
-            min=-2**(self._bits_precision-1), 
-            max=2**(self._bits_precision-1) - 1
+            min=-2**(self.BITS_PRECISION - 1), 
+            max=2**(self.BITS_PRECISION - 1) - 1
         )
 
 
