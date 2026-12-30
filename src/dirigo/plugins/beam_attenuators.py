@@ -7,7 +7,7 @@ from dirigo.hw_interfaces.stage import RotationStage
 
 class HalfWavePlateAttenuator(BeamAttenuator):
     """
-    Beam attenuator based on a motorized half-wave plate rotated in front of a polarizer.
+    Beam attenuator based on a motorized half-wave plate rotated before a polarizer.
 
     Parameters
     ----------
@@ -17,20 +17,23 @@ class HalfWavePlateAttenuator(BeamAttenuator):
         Rotation stage controlling the half-wave plate.
     """
 
-    def __init__(self, 
-                 *,
-                 min_transmission_position: str | units.Angle,
-                 rotation_stage: RotationStage,
-                 limits: dict | None = None, 
-                 **kwargs
-                 ):
+    def __init__(
+        self,
+        *,
+        min_transmission_position: str | units.Angle,
+        rotation_stage: RotationStage,
+        limits: dict | None = None,
+        **kwargs: object,
+    ) -> None:
         super().__init__(limits=limits, **kwargs)
 
         self._min_position = units.Angle(min_transmission_position)
 
         if not isinstance(rotation_stage, RotationStage):
-            raise RuntimeError("WavePlateAttenuator requires a valid RotationStage reference")
-        
+            raise TypeError(
+                "WavePlateAttenuator requires a valid RotationStage reference"
+            )
+
         self._stage = rotation_stage
 
     @property
@@ -46,8 +49,8 @@ class HalfWavePlateAttenuator(BeamAttenuator):
                 f"Requested fraction {fraction} is outside allowed range "
                 f"{self.fraction_limits.min} to {self.fraction_limits.max}."
             )
-        
-        angle = units.Angle( asin(sqrt(fraction)) / 2 )
+
+        angle = units.Angle(asin(sqrt(fraction)) / 2)
         self._stage.move_to(self._min_position + angle, blocking)
 
     @property

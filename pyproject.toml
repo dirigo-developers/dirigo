@@ -12,14 +12,13 @@ authors = [
 license = "MIT"
 license-files = ["LICENSE"]
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.14"
 classifiers = [
-  "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.13",
-  "Programming Language :: Python :: 3.14",
-  "Programming Language :: Python :: 3.15",
-  "Operating System :: Microsoft :: Windows",
-  "Topic :: System :: Hardware"
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Operating System :: Microsoft :: Windows",
+    "Topic :: System :: Hardware"
 ]
 dependencies = [
     "numba",
@@ -29,29 +28,31 @@ dependencies = [
     "tifffile",
     "nidaqmx",
 ]
-urls = {"Homepage" = "https://github.com/dirigo-developers/dirigo"}
 
-[tool.setuptools]
-package-dir = {"" = "src"}
+[dependency-groups]
+dev = [
+    "pre-commit",
+    "pytest",
+    "pytest-cov",
+    "ruff==0.17.8",
+    "ty==1.5.0",
+]
 
-[tool.setuptools.packages.find]
-where = ["src"]
-include = ["dirigo*"]
+[project.urls]
+Homepage = "https://github.com/dirigo-developers/dirigo"
+Documentation = "https://dirigo.readthedocs.io/"
 
 [project.scripts]
 dirigo-init = "dirigo.init:main"
 dirigo-config-folder = "dirigo.cli:open_config_path"
 
+# Software entry points
 [project.entry-points."dirigo_acquisitions"]
-raster_line      = "dirigo.plugins.acquisitions:LineAcquisition"
-raster_frame     = "dirigo.plugins.acquisitions:FrameAcquisition"
-step_stack       = "dirigo.plugins.acquisitions:StepAndHoldStackAcquisition"
+raster_line = "dirigo.plugins.acquisitions:LineAcquisition"
+raster_frame = "dirigo.plugins.acquisitions:FrameAcquisition"
+step_stack = "dirigo.plugins.acquisitions:StepAndHoldStackAcquisition"
 continuous_stack = "dirigo.plugins.acquisitions:ContinuousStackAcquisition"
 line_camera_line = "dirigo.plugins.acquisitions:LineCameraLineAcquisition"
-# calibrations (create data for calibrations)
-trigger_delay_calibration = "dirigo.plugins.calibrations:TriggerDelayCalibration"
-stage_translation_calibration = "dirigo.plugins.calibrations:StageTranslationCalibration"
-laser_frequency_calibration = "dirigo.plugins.calibrations:LaserPulseFrequencyCalibration"
 
 [project.entry-points."dirigo_loaders"]
 raw_raster_frame = "dirigo.plugins.loaders:RawRasterFrameLoader"
@@ -62,6 +63,12 @@ raster_frame = "dirigo.plugins.processors:RasterFrameProcessor"
 line_camera_line = "dirigo.plugins.processors:LineCameraLineProcessor"
 rolling_average = "dirigo.plugins.processors:RollingAverageProcessor"
 axial_peak_finder = "dirigo.plugins.processors:AxialPeakFinderProcessor"
+
+[project.entry-points."dirigo_displays"]
+frame = "dirigo.plugins.displays:FrameDisplay"
+
+[project.entry-points."dirigo_writers"]
+tiff = "dirigo.plugins.writers:TiffWriter"
 
 [project.entry-points."dirigo_color_vectors"]
 gray = "dirigo.plugins.displays:Gray"
@@ -76,18 +83,7 @@ yellow = "dirigo.plugins.displays:Yellow"
 gamma = "dirigo.plugins.displays:Gamma"
 inverted_gamma = "dirigo.plugins.displays:InvertedGamma"
 
-[project.entry-points."dirigo_displays"] # e.g. display processors
-frame = "dirigo.plugins.displays:FrameDisplay"
-
-[project.entry-points."dirigo_writers"]
-tiff = "dirigo.plugins.writers:TiffWriter"
-# special calibration writers
-trigger_delay_calibration = "dirigo.plugins.calibrations:TriggerDelayCalibrationWriter"
-#line_distortion_calibration = "dirigo.plugins.calibrations:LineDistortionCalibrationWriter"
-#stage_scanner_angle_calibration = "dirigo.plugins.calibrations:StageScannerAngleCalibrationWriter"
-signal_offset_calibration = "dirigo.plugins.calibrations:SignalOffsetCalibrationWriter"
-line_gradient_calibration = "dirigo.plugins.calibrations:LineGradientCalibrationWriter"
-
+# Hardware entry points
 [project.entry-points."dirigo_encoders"]
 linear_encoders_via_ni = "dirigo.plugins.encoders:MultiAxisLinearEncodersViaNI"
 
@@ -111,3 +107,21 @@ generic = "dirigo.plugins.detectors:GenericDetector"
 
 [project.entry-points."dirigo_lasers"]
 generic = "dirigo.plugins.lasers:GenericLaser"
+
+# Tools
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # Pyflakes
+    "I",    # import sorting
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+    "SIM",  # flake8-simplify
+    "ANN",  # flake8-annotations
+    "PT",   # pytest style
+    "RUF",  # Ruff-specific rules
+    "N",    # naming conventions
+    "NPY",  # NumPy
+    "PERF", # performance
+]
