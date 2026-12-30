@@ -15,4 +15,5 @@ minimal-system-config
 first-acquisition
 gui
 built-in-hardware
+developers
 ```

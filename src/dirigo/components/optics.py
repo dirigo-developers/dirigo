@@ -3,42 +3,39 @@ from typing import Literal
 from dirigo.components import io, units
 
 
-class LaserScanningOptics: 
+class LaserScanningOptics:
     def __init__(
-        self, 
-        objective_focal_length: str, 
+        self,
+        objective_focal_length: str,
         relay_magnification: float,
-        orientation: Literal['upright', 'inverted'] = 'upright',
+        orientation: Literal["upright", "inverted"] = "upright",
     ) -> None:
         """
         fast_axis_correction (float): extends scan by factor to correct mag error
         """
         self._objective_focal_length = units.Position(objective_focal_length)
         self._relay_magnification = float(relay_magnification)
-        if orientation not in ['upright', 'inverted']:
+        if orientation not in ["upright", "inverted"]:
             raise ValueError(f"Unsupported optics orientation, {orientation}")
         self._orientation = orientation
 
-        # load line width calibration, TODO
-
         # Load stage-scanner angle
         self.stage_scanner_angle = io.load_stage_scanner_angle()
-        
 
     @property
     def objective_focal_length(self) -> units.Position:
         """Returns the objective focal length."""
         return self._objective_focal_length
-    
+
     @property
     def relay_magnification(self) -> float:
-        """Returns the scan relay system (typically: scan lens + tube lens) 
+        """Returns the scan relay system (typically: scan lens + tube lens)
         lateral magnification.
         """
         return self._relay_magnification
-    
+
     @property
-    def orientation(self) -> Literal['upright', 'inverted']:
+    def orientation(self) -> Literal["upright", "inverted"]:
         """Returns the orientation of the optical path in relation to the stage."""
         return self._orientation
 
@@ -48,7 +45,7 @@ class LaserScanningOptics:
 
         Specify axis ('fast', 'slow') to invoke correction factor.
         """
-        objective_angle = angle / self.relay_magnification 
+        objective_angle = angle / self.relay_magnification
         position = float(objective_angle) * self.objective_focal_length
         return units.Position(position)
 
@@ -60,26 +57,26 @@ class LaserScanningOptics:
         """
         objective_angle = position / self.objective_focal_length
         angle = objective_angle * self.relay_magnification
-            
+
         return units.Angle(angle)
-       
+
 
 class CameraOptics:
     """
     Optics to use with a parallel array of detectors, usually an image sensor.
     """
+
     def __init__(
-        self, 
+        self,
         magnification: float,
-        orientation: Literal['upright', 'inverted'] = 'upright',
+        orientation: Literal["upright", "inverted"] = "upright",
         focal_length: str | None = None,
-        f_number: str | None = None, # use format like '1/5.6'
-        **kwargs
+        f_number: str | None = None,  # use format like '1/5.6'
     ) -> None:
         if not isinstance(magnification, (float, int)):
             raise TypeError("Magnification must be a float or an integer")
         self._magnification = float(magnification)
-        if orientation not in ['upright', 'inverted']:
+        if orientation not in ["upright", "inverted"]:
             raise ValueError(f"Unsupported optics orientation, {orientation}")
         self._orientation = orientation
 
@@ -91,15 +88,14 @@ class CameraOptics:
             self._f_number = f_number
         else:
             self._f_number = None
-        
+
         self.stage_camera_angle = io.load_stage_camera_angle()
 
     @property
     def magnification(self) -> float:
         return self._magnification
-    
+
     @property
-    def orientation(self) -> Literal['upright', 'inverted']:
+    def orientation(self) -> Literal["upright", "inverted"]:
         """Returns the orientation of the optical path in relation to the stage."""
         return self._orientation
-
