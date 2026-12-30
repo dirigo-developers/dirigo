@@ -131,3 +131,7 @@ select = [
     "NPY",  # NumPy
     "PERF", # performance
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"] # tells pytest to skip searching other folders
+addopts = "-ra --cov=dirigo --cov-report=term-missing --import-mode=importlib"
