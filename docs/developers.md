@@ -1,4 +1,4 @@
-# Dirigo Developer's Guide
+# Dirigo developer's guide
 
 ```{warning}
 **Documentation in progress:** Some content may change.
