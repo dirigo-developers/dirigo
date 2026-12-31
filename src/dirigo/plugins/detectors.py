@@ -1,8 +1,5 @@
-from typing import Optional
-
-from dirigo import units
 from dirigo.hw_interfaces.detector import Detector
-
+from dirigo.quantity import Frequency
 
 
 class GenericDetector(Detector):
@@ -12,7 +9,7 @@ class GenericDetector(Detector):
     This plugin provides a means of documenting the detector's presence and 
     model number.
     """
-    def __init__(self, model: Optional[str] = None, **kwargs):
+    def __init__(self, model: str | None = None, **kwargs):
         super().__init__()
         self._model = model
 
@@ -53,14 +50,14 @@ class GenericDetector(Detector):
         )
 
     @property
-    def bandwidth(self) -> units.Frequency: 
+    def bandwidth(self) -> Frequency: 
         """Switchable bandwidth; raise NotImplementedError if fixed."""
         raise NotImplementedError(
             f"Bandwidth is not readable for {self._name}"
         )
 
     @bandwidth.setter
-    def bandwidth(self, value: units.Frequency):
+    def bandwidth(self, value: Frequency):
         raise NotImplementedError(
             f"Bandwidth is not adjustable for {self._name}"
         )

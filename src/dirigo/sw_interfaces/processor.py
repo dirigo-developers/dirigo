@@ -1,15 +1,12 @@
-from typing import Optional, cast
-from abc import abstractmethod
-from typing import TypeVar, Generic, Self
 import queue
+from abc import abstractmethod
+from typing import Generic, TypeVar
 
 import numpy as np
 
-from dirigo.components import units 
-from dirigo.sw_interfaces.worker import Worker, Product
+from dirigo.quantity import IntRange
 from dirigo.sw_interfaces.acquisition import Acquisition, Loader
-
-
+from dirigo.sw_interfaces.worker import Product, Worker
 
 U_co = TypeVar("U_co", bound="Acquisition | Processor", contravariant=True)
 
@@ -84,7 +81,7 @@ class Processor(Generic[U_co], Worker):
 
     @property
     @abstractmethod # Not sure this is absolutely needed for every subclass of this.
-    def data_range(self) -> units.IntRange:
+    def data_range(self) -> IntRange:
         """
         The data range after processing (resampling) has been performed.
 

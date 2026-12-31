@@ -3,17 +3,14 @@ from typing import Type
 
 import numpy as np
 from numpy.polynomial.polynomial import Polynomial
-from scipy import fft
 
-from dirigo import units
 from dirigo import io
-from dirigo.sw_interfaces import Acquisition, Processor, Writer
-from dirigo.sw_interfaces.worker import EndOfStream
-from dirigo.plugins.acquisitions import FrameAcquisition, SampleAcquisition
-from dirigo.plugins.processors import RasterFrameProcessor
-
 from dirigo.hw_interfaces import Digitizer, FastRasterScanner
 from dirigo.hw_interfaces.digitizer import AuxiliaryIOMode
+from dirigo.plugins.acquisitions import FrameAcquisition, SampleAcquisition
+from dirigo.quantity import Angle, FloatRange, Length, Time
+from dirigo.sw_interfaces import Acquisition, Processor, Writer
+from dirigo.sw_interfaces.worker import EndOfStream
 
 """
 Calibrations are special instances of Acquisition designed to produce data for
@@ -23,19 +20,19 @@ measurement of system parameters (e.g. trigger delay, line distortion, etc.)
 
 class TriggerDelayCalibrationSpec(FrameAcquisition.Spec):
     def __init__(self, 
-                 ampl_range: dict | units.FloatRange = units.FloatRange(0.25, 1.0),
+                 ampl_range: dict | FloatRange = FloatRange(0.25, 1.0),
                  n_amplitudes: str | int = 10,
                  measurement_frames_per_ampl: str | int = 10,
-                 pause_time: str | units.Time = units.Time("5 s"),
+                 pause_time: str | Time = Time("5 s"),
                  **kwargs):
         super().__init__(**kwargs)
         
         if isinstance(ampl_range, dict):
-            ampl_range = units.FloatRange(ampl_range['min'], ampl_range['max'])
+            ampl_range = FloatRange(ampl_range['min'], ampl_range['max'])
         self.ampl_range = ampl_range
         self.n_amplitudes = int(n_amplitudes)
         self.measurement_frames_per_ampl = int(measurement_frames_per_ampl)
-        self.pause_time = units.Time(pause_time)
+        self.pause_time = Time(pause_time)
 
 
 class TriggerDelayCalibration(Acquisition):
@@ -67,7 +64,7 @@ class TriggerDelayCalibration(Acquisition):
             for i, ampl in enumerate(self._amplitudes):
                 try:
                     print(
-                        f"Calibrating amplitude: {units.Angle(ampl)} "
+                        f"Calibrating amplitude: {Angle(ampl)} "
                         f"({i+1} of {len(self._amplitudes)})"
                     )
                     # Remake the acquisition object and start it
@@ -78,7 +75,7 @@ class TriggerDelayCalibration(Acquisition):
                     self._frame_acquisition.start()
 
                     # Over-ride amplitude
-                    self.hw.fast_raster_scanner.amplitude = units.Angle(ampl)
+                    self.hw.fast_raster_scanner.amplitude = Angle(ampl)
 
                     # Get discarded frames
                     for f in range(10):
@@ -155,12 +152,12 @@ class TriggerDelayCalibrationWriter(Writer):
 
 class StageTranslationCalibrationSpec(FrameAcquisition.Spec):
     def __init__(self,
-                 translation: units.Position | str,
+                 translation: Length | str,
                  ignore_frames: int = 10,
                  n_steps: int = 4,
                  **kwargs):
         super().__init__(**kwargs)
-        self.translation = units.Position(translation)
+        self.translation = Length(translation)
         self.ignore_frames = ignore_frames
         self.n_steps = n_steps
 
@@ -250,7 +247,7 @@ class StageTranslationCalibration(Acquisition):
 #         for f_idx, frame in enumerate(self._frames[1:]):
 #             i, j = self.x_corr(ref_frame, moving_frame=frame)
 
-#             theta = units.Angle(np.arctan(i / j))
+#             theta = Angle(np.arctan(i / j))
 #             print(f"Frame pair {f_idx+1} comparison: {theta.with_unit('deg')}")
 #             thetas.append(theta)
 
@@ -260,7 +257,7 @@ class StageTranslationCalibration(Acquisition):
 #         t_med = np.median(thetas)
 #         thetas = [t for t in thetas if abs((t-t_med)/t_med) < 0.5]
 #         theta_mean = np.mean(thetas, keepdims=True)
-#         print(f"Average stage-scanner angle: {units.Angle(theta_mean[0]).with_unit('deg')}")
+#         print(f"Average stage-scanner angle: {Angle(theta_mean[0]).with_unit('deg')}")
 
 #         np.savetxt(
 #             self.filepath, 

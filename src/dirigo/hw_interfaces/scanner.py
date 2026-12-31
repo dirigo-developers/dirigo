@@ -2,9 +2,9 @@ from abc import abstractmethod
 from enum import StrEnum
 from typing import Any, ClassVar
 
-from dirigo.components import units
 from dirigo.hw_interfaces.hw_interface import HardwareInterface
 from dirigo.hw_interfaces.stage import LinearStage  # for z-scanner
+from dirigo.quantity import Angle, AngleRange, Frequency, Time, TimeRange
 
 """
 Dirigo scanner interface.
@@ -29,7 +29,7 @@ class RasterScanner(HardwareInterface):
     attr_name = "raster_scanner"
     VALID_AXES: ClassVar = {Axes.X, Axes.Y} # not responsible for Z axis
 
-    def __init__(self, axis: str, angle_limits: dict | str | units.AngleRange, **kwargs):
+    def __init__(self, axis: str, angle_limits: dict | str | AngleRange, **kwargs):
         """
         Initialize the raster scanner with parameters from a dictionary.
 
@@ -47,11 +47,11 @@ class RasterScanner(HardwareInterface):
         self._running: bool = False
 
         # validate angle limits and store in private attr
-        if isinstance(angle_limits, units.AngleRange):
+        if isinstance(angle_limits, AngleRange):
             self._angle_limits = angle_limits
         elif isinstance(angle_limits, str):
             try:
-                self._angle_limits = units.AngleRange(angle_limits)
+                self._angle_limits = AngleRange(angle_limits)
             except ValueError:
                 raise ValueError(
                     f"Invalid angle_limits for raster scanner. Got (str): {angle_limits}"
@@ -62,7 +62,7 @@ class RasterScanner(HardwareInterface):
                 raise ValueError(
                     "`angle_limits` must be a dictionary with 'min' and 'max' keys."
                 )
-            self._angle_limits = units.AngleRange(**angle_limits)
+            self._angle_limits = AngleRange(**angle_limits)
         else:
             raise TypeError(f"Invalid angle_limits type ({type(angle_limits)})")
 
@@ -72,7 +72,7 @@ class RasterScanner(HardwareInterface):
         return self._axis
 
     @property
-    def angle_limits(self) -> units.AngleRange:
+    def angle_limits(self) -> AngleRange:
         """Returns an object describing the scan angle limits (optical)."""
         return self._angle_limits
     
@@ -83,7 +83,7 @@ class RasterScanner(HardwareInterface):
 
     @property
     @abstractmethod
-    def amplitude(self) -> units.Angle:
+    def amplitude(self) -> Angle:
         """
         The peak-to-peak scan amplitude (optical).
 
@@ -97,12 +97,12 @@ class RasterScanner(HardwareInterface):
 
     @amplitude.setter
     @abstractmethod
-    def amplitude(self, value: units.Angle):
+    def amplitude(self, value: Angle):
         pass
 
     @property
     @abstractmethod
-    def frequency(self) -> units.Frequency:
+    def frequency(self) -> Frequency:
         """The scan frequency.
         
         If frequency is not adjustable, implementations should raise 
@@ -111,7 +111,7 @@ class RasterScanner(HardwareInterface):
 
     @frequency.setter
     @abstractmethod
-    def frequency(self, value: units.Frequency):
+    def frequency(self, value: Frequency):
         pass
 
     @property
@@ -171,7 +171,7 @@ class SlowRasterScanner(RasterScanner):
     a raster scanning system.
     """
     attr_name = "slow_raster_scanner"
-    flyback_time: units.Time | None
+    flyback_time: Time | None
 
 
 class ResonantScanner(RasterScanner):
@@ -204,7 +204,7 @@ class ResonantScanner(RasterScanner):
         """
         super().__init__(**kwargs)
         
-        frequency_obj = units.Frequency(frequency)
+        frequency_obj = Frequency(frequency)
         if frequency_obj <= 0:
             raise ValueError(f"Value for frequency must be positive, "
                              f"got {frequency_obj}")
@@ -212,15 +212,15 @@ class ResonantScanner(RasterScanner):
         self._frequency = frequency_obj
         self.frequency_error = frequency_error
 
-        r_time = units.Time(response_time)
-        if not (0 <= r_time <= units.Time('2 s')):
+        r_time = Time(response_time)
+        if not (0 <= r_time <= Time('2 s')):
             raise ValueError(
                 f"Response time outside of valid range 0-2 seconds, got {r_time}."
             )
         self.response_time = r_time
 
         # Allow a special 'off' amplitude used to idle the scanner amplitude (for stabilization)
-        i_amp = units.Angle(idle_amplitude)
+        i_amp = Angle(idle_amplitude)
         if i_amp < 0:
             raise ValueError(f"Idle amplitude cannot be less than 0 degrees, got {i_amp}")
         if i_amp > self.angle_limits.max:
@@ -228,7 +228,7 @@ class ResonantScanner(RasterScanner):
         self.idle_amplitude = i_amp
     
     @property
-    def frequency(self) -> units.Frequency:
+    def frequency(self) -> Frequency:
         """
         Returns the nominal scanner frequency. 
         
@@ -253,7 +253,7 @@ class ResonantScanner(RasterScanner):
     
     def center(self):
         """Sets resonant amplitude to 0."""
-        self.amplitude = units.Angle(0) # or turn off?
+        self.amplitude = Angle(0) # or turn off?
 
 
 class PolygonScanner(RasterScanner):
@@ -273,12 +273,12 @@ class PolygonScanner(RasterScanner):
         return self._facet_count
 
     @property
-    def amplitude(self) -> units.Angle:
+    def amplitude(self) -> Angle:
         theta = 360 / self.facet_count
-        return units.Angle(f"{theta} deg")
+        return Angle(f"{theta} deg")
 
     @amplitude.setter
-    def amplitude(self, value: units.Angle):
+    def amplitude(self, value: Angle):
         raise NotImplementedError("Amplitude is not adjustable for polygonal scanners.")
 
     @property
@@ -298,7 +298,7 @@ class PolygonScanner(RasterScanner):
 
 class GalvoScanner(RasterScanner):
     """Abstraction for galvanometer mirror servo scanner."""
-    INPUT_DELAY_RANGE = units.TimeRange(min=0, max=units.Time('0.5 ms')) # max is a bit arbitrary
+    INPUT_DELAY_RANGE = TimeRange(min=0, max=Time('0.5 ms')) # max is a bit arbitrary
 
     def __init__(self, 
                  ao_sample_rate: str | None = None, # This implies analog output (chance some users might want digital galvo control)
@@ -308,20 +308,20 @@ class GalvoScanner(RasterScanner):
                  **kwargs):
         super().__init__(**kwargs)
 
-        self._amplitude = units.Angle(0.0)
-        self._offset = units.Angle(0.0)
+        self._amplitude = Angle(0.0)
+        self._offset = Angle(0.0)
         
-        self._frequency = units.Frequency(0)
+        self._frequency = Frequency(0)
         self._waveform: Waveforms | None = None # require that uni or bidi be chosen before operation
         self._ramp_time_fraction: float | None = None
 
-        delay = units.Time(input_delay)
-        if not self.INPUT_DELAY_RANGE.within_range(delay):
+        delay = Time(input_delay)
+        if delay not in self.INPUT_DELAY_RANGE:
             raise ValueError(f"input_delay out of valid range ({self.INPUT_DELAY_RANGE})")
         self.input_delay = delay
 
         if flyback_time is not None:
-            self.flyback_time = units.Time(flyback_time)
+            self.flyback_time = Time(flyback_time)
         else:
             self.flyback_time = None
         
@@ -331,33 +331,33 @@ class GalvoScanner(RasterScanner):
 
         # Validate sample rate
         if ao_sample_rate is not None:
-            rate = units.SampleRate(ao_sample_rate)
+            rate = SampleRate(ao_sample_rate)
         else:
             rate = None
         self._ao_sample_rate = rate
 
     @property
-    def amplitude(self) -> units.Angle:
+    def amplitude(self) -> Angle:
         """
         The peak-to-peak scan amplitude.
         """
         return self._amplitude
     
     @amplitude.setter
-    def amplitude(self, new_amplitude: units.Angle | float):
-        ampl = units.Angle(new_amplitude)
+    def amplitude(self, new_amplitude: Angle | float):
+        ampl = Angle(new_amplitude)
 
         # TODO check an extended amplitude range to account for some overswing in rounded linear waveforms
         
         # Check that proposed waveform will not exceed scanner limits
-        upper = units.Angle(self.offset + ampl/2)
-        if not self.angle_limits.within_range(upper):
+        upper = Angle(self.offset + ampl/2)
+        if upper not in self.angle_limits:
             raise ValueError(
                 f"Error setting amplitude. Scan waveform would exceed scanner "
                 f"upper limit ({self.angle_limits.max_degrees})."
             )
-        lower = units.Angle(self.offset - ampl/2)
-        if not self.angle_limits.within_range(lower):
+        lower = Angle(self.offset - ampl/2)
+        if lower not in self.angle_limits:
             raise ValueError(
                 f"Error setting amplitude. Scan waveform would exceed scanner "
                 f"lower limit ({self.angle_limits.min_degrees})."
@@ -366,22 +366,22 @@ class GalvoScanner(RasterScanner):
         self._amplitude = ampl
 
     @property
-    def offset(self) -> units.Angle:
+    def offset(self) -> Angle:
         return self._offset
     
     @offset.setter
-    def offset(self, new_offset: units.Angle | float):
-        offset = units.Angle(new_offset)
+    def offset(self, new_offset: Angle | float):
+        offset = Angle(new_offset)
 
         # Check that proposed waveform will not exceed scanner limits
-        upper = units.Angle(offset + self.amplitude/2)
-        if not self.angle_limits.within_range(upper):
+        upper = Angle(offset + self.amplitude/2)
+        if upper not in self.angle_limits:
             raise ValueError(
                 f"Error setting offset. Scan waveform would exceed scanner "
                 f"upper limit ({self.angle_limits.max_degrees})."
             )
-        lower = units.Angle(offset - self.amplitude/2)
-        if not self.angle_limits.within_range(lower):
+        lower = Angle(offset - self.amplitude/2)
+        if lower not in self.angle_limits:
             raise ValueError(
                 f"Error setting offset. Scan waveform would exceed scanner "
                 f"lower limit ({self.angle_limits.min_degrees})."
@@ -390,18 +390,18 @@ class GalvoScanner(RasterScanner):
         self._offset = offset
 
     @property
-    def frequency(self) -> units.Frequency:
+    def frequency(self) -> Frequency:
         """
         The scanner frequency.
         """
         return self._frequency
     
     @frequency.setter
-    def frequency(self, new_frequency: units.Frequency | float):
-        freq = units.Frequency(new_frequency)
+    def frequency(self, new_frequency: Frequency | float):
+        freq = Frequency(new_frequency)
 
         # Check positive 
-        if freq <= 0:
+        if freq <= Frequency(0):
             raise ValueError(
                 f"Error setting frequency. Must be positve, got {freq}"
             )

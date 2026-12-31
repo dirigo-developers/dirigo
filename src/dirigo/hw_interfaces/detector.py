@@ -1,10 +1,9 @@
 from abc import ABC, abstractmethod
 from collections.abc import MutableSequence
-from typing import Optional, List, TypeVar, Generic, Any
+from typing import Any, Generic, List, Optional, TypeVar
 
-from dirigo.components import units
 from dirigo.hw_interfaces.hw_interface import HardwareInterface
-
+from dirigo.quantity import Frequency, IntRange
 
 
 class Detector(HardwareInterface):
@@ -42,17 +41,17 @@ class Detector(HardwareInterface):
 
     @property
     @abstractmethod
-    def gain_range(self) -> units.IntRange: ...
+    def gain_range(self) -> IntRange: ...
 
     @property
     @abstractmethod
-    def bandwidth(self) -> units.Frequency: 
+    def bandwidth(self) -> Frequency: 
         """Switchable bandwidth; raise NotImplementedError if fixed."""
         ...
 
     @bandwidth.setter
     @abstractmethod
-    def bandwidth(self, value: units.Frequency): ...
+    def bandwidth(self, value: Frequency): ...
 
 
 

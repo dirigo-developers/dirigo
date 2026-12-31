@@ -1,19 +1,19 @@
-from dirigo import units
 from dirigo.hw_interfaces.laser import Laser
+from dirigo.quantity import Length
 
 
 class GenericLaser(Laser):
     def __init__(
         self,
         model: str,
-        wavelength: str | units.Position,
+        wavelength: str | Length,
         **kwargs,
     ):
         self._model = model
-        self._wavelength = units.Position(wavelength)
+        self._wavelength = Length(wavelength)
 
     @property
-    def wavelength(self) -> units.Position:
+    def wavelength(self) -> Length:
         return self._wavelength
 
     def turn_on(self):

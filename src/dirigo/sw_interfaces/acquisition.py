@@ -10,6 +10,7 @@ import numpy as np
 from dirigo.components.io import SystemConfig, load_toml
 from dirigo.components.units import RangeWithUnits
 from dirigo.hw_interfaces.hw_interface import HardwareInterface
+from dirigo.quantity import Quantity
 from dirigo.sw_interfaces.worker import Product, Worker
 
 if TYPE_CHECKING:
@@ -20,6 +21,8 @@ from dirigo.components.hardware import HardwareError, NotConfiguredError
 
 
 def make_jsonable(obj):
+    if isinstance(obj, Quantity):
+        return f"{float(obj)!r} {obj.base_unit}"
     if obj is None or isinstance(obj, (bool, int, float, str)):
         return obj
     if isinstance(obj, RangeWithUnits):

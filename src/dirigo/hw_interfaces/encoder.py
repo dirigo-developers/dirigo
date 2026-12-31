@@ -3,8 +3,8 @@ from typing import Literal
 
 import numpy as np
 
-from dirigo.components import units
 from dirigo.hw_interfaces.hw_interface import HardwareInterface
+from dirigo.quantity import Length
 
 
 class LinearEncoder(HardwareInterface):
@@ -58,7 +58,7 @@ class LinearEncoder(HardwareInterface):
 
     @abstractmethod
     def start_triggering(self, 
-                         distance_per_trigger: units.Position, 
+                         distance_per_trigger: Length,
                          direction: Literal['forward', 'reverse']):
         """Start encoder-derived trigger output."""
         pass

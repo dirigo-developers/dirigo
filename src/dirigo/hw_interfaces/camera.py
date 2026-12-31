@@ -1,11 +1,10 @@
-from enum import Enum
 from abc import abstractmethod
-from typing import Optional, Any, List, Literal
+from enum import Enum
+from typing import Any, List, Literal, Optional
 
-from dirigo.components import units
-from dirigo.sw_interfaces.acquisition import AcquisitionProduct
 from dirigo.hw_interfaces.hw_interface import HardwareInterface
-
+from dirigo.quantity import IntRange, Length, Time
+from dirigo.sw_interfaces.acquisition import AcquisitionProduct
 
 
 class CameraConnectionType(Enum):
@@ -104,7 +103,7 @@ class FrameGrabber(HardwareInterface):
 
     @property
     @abstractmethod
-    def data_range(self) -> units.IntRange:
+    def data_range(self) -> IntRange:
         """ Returns the range of values returned by the frame grabber. """
         pass
 
@@ -123,7 +122,7 @@ class Camera(HardwareInterface):
         self._frame_grabber = frame_grabber
         if self._frame_grabber is not None:
             self._frame_grabber._camera = self # give the frame grabber reference to camera
-        self._pixel_size = units.Position(pixel_size)
+        self._pixel_size = Length(pixel_size)
 
     # essential parameters
     # sensor shape (max resolution)
@@ -131,7 +130,7 @@ class Camera(HardwareInterface):
     # frame rate / interval
 
     @property
-    def pixel_size(self) -> units.Position:
+    def pixel_size(self) -> Length:
         return self._pixel_size
     
     @property
@@ -142,12 +141,12 @@ class Camera(HardwareInterface):
 
     @property
     @abstractmethod
-    def integration_time(self) -> units.Time:
+    def integration_time(self) -> Time:
         pass
     
     @integration_time.setter
     @abstractmethod
-    def integration_time(self, new_value: units.Time):
+    def integration_time(self, new_value: Time):
         pass
 
     @property
@@ -172,7 +171,7 @@ class Camera(HardwareInterface):
 
     @property
     @abstractmethod
-    def data_range(self) -> units.IntRange:
+    def data_range(self) -> IntRange:
         """
         Returns the range of values returned by the camera. 
         

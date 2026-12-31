@@ -8,6 +8,7 @@ from dirigo.quantity import (
     Angle,
     AngularAcceleration,
     AngularVelocity,
+    Area,
     Frequency,
     Length,
     Power,
@@ -31,6 +32,7 @@ def test_quantity_subclases_instantiate_and_parse_into_base_units() -> None:
         (SampleRate, "2 MS/s", 2e6, "S/s"),
         (Time, "3 ms", 0.003, "s"),
         (Length, "7 µm", 7e-6, "m"),
+        (Area, "25 um^2", 25e-12, "m²"),
         (SpatialFrequency, "2 1/mm", 2000.0, "m⁻¹"),
         (Velocity, "3 mm/s", 0.003, "m/s"),
         (AngularVelocity, "180 deg/s", math.pi, "rad/s"),
@@ -140,6 +142,7 @@ def test_registered_dimensional_arithmetic() -> None:
         ),
         (1 / Time("2 ms"), Frequency, 500.0),
         (1 / SampleRate("2 kS/s"), Time, 0.0005),
+        (Length("2 mm") ** 2, Area, 4e-6),
     ]
 
     for result, expected_type, expected_value in cases:
@@ -236,6 +239,16 @@ def test_formatting_uses_smallest_unit_for_tiny_values() -> None:
 def test_multiplication_rejects_unsupported_operand() -> None:
     with pytest.raises(TypeError, match="Multiplication requires"):
         Voltage(1) * object()
+
+
+@pytest.mark.parametrize("exponent", [3, 2.0])
+def test_quantity_exponentiation_requires_integer_two(
+    exponent: int | float,
+) -> None:
+    with pytest.raises(
+        TypeError, match="Quantity exponentiation supports only integer exponent of 2"
+    ):
+        Length("2 mm") ** exponent
 
 
 def test_division_by_scalar_preserves_concrete_type() -> None:

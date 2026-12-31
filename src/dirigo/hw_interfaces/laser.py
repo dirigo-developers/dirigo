@@ -1,6 +1,6 @@
 from abc import abstractmethod
 
-from dirigo import units
+from dirigo.quantity import Length
 from dirigo.hw_interfaces.hw_interface import HardwareInterface
 
 
@@ -15,7 +15,7 @@ class Laser(HardwareInterface):
 
     @property
     @abstractmethod
-    def wavelength(self) -> units.Position:
+    def wavelength(self) -> Length:
         pass
 
     @abstractmethod
@@ -33,5 +33,5 @@ class TunableLaser(Laser):
     """
 
     @abstractmethod
-    def tune_wavelength(self, new_wavelength: units.Position) -> None:
+    def tune_wavelength(self, new_wavelength: Length) -> None:
         """Adjust laser center wavelength"""

@@ -2,7 +2,16 @@ import math
 from dataclasses import dataclass
 from typing import ClassVar, cast
 
-from ._quantities import Angle, Frequency, Length, Quantity, SampleRate, Time, Voltage
+from ._quantities import (
+    Angle,
+    Frequency,
+    Length,
+    Power,
+    Quantity,
+    SampleRate,
+    Time,
+    Voltage,
+)
 
 
 @dataclass(frozen=True, init=False, repr=False)
@@ -138,6 +147,12 @@ class VoltageRange(QuantityRange[Voltage]):
 
     QUANTITY_TYPE: ClassVar[type[Quantity]] = Voltage
 
+
+@dataclass(frozen=True, init=False, repr=False)
+class PowerRange(QuantityRange[Power]):
+    """An immutable inclusive power interval with Power endpoints."""
+
+    QUANTITY_TYPE: ClassVar[type[Quantity]] = Power
 
 @dataclass(frozen=True, init=False, repr=False)
 class AngleRange(QuantityRange[Angle]):

@@ -181,7 +181,7 @@ class Quantity(float):
             ValueError: If the unit is unsupported or the precision produces
                 an invalid format specification.
         """
-        unit = unit.replace("µ", "μ")  # ruff: ignore[ambiguous-unicode-character-string]
+        unit = unit.replace("µ", "μ")
 
         if unit not in self.ALLOWED_UNITS_AND_MULTIPLIERS:
             raise ValueError(f"Invalid unit {unit!r} for {type(self).__name__}.")
@@ -234,6 +234,15 @@ class Quantity(float):
         raise TypeError("Multiplication requires a scalar or quantity.")
 
     __rmul__ = __mul__
+
+    def __pow__(self, exponent: object, modulo: object = None) -> Quantity | float:
+        """Square this quantity using the dimensional multiplication rules."""
+        if not isinstance(exponent, int) or exponent != 2 or modulo is not None:
+            raise TypeError(
+                "Quantity exponentiation supports only an integer exponent of 2."
+            )
+
+        return self * self
 
     def __truediv__(self, other: object) -> Quantity | float:
         """Divide by a scalar or combine dimensions with another quantity.
@@ -372,7 +381,7 @@ class Quantity(float):
     __floordiv__ = __rfloordiv__ = _unsupported
     __mod__ = __rmod__ = _unsupported
     __divmod__ = __rdivmod__ = _unsupported
-    __pow__ = __rpow__ = _unsupported
+    __rpow__ = _unsupported
 
 
 class Voltage(Quantity):
@@ -499,6 +508,28 @@ class Length(Quantity):
         "um": 1e-6,
         "nm": 1e-9,
         "km": 1e3,
+    }
+
+
+class Area(Quantity):
+    """Area stored in square meters (m²)."""
+
+    DIMENSIONS = ("LL", "1")
+    ALLOWED_UNITS_AND_MULTIPLIERS: ClassVar[dict[str, float]] = {
+        "m²": 1.0,
+        "m^2": 1.0,
+        "cm²": 1e-4,
+        "cm^2": 1e-4,
+        "mm²": 1e-6,
+        "mm^2": 1e-6,
+        "μm²": 1e-12,
+        "um²": 1e-12,
+        "μm^2": 1e-12,
+        "um^2": 1e-12,
+        "nm²": 1e-18,
+        "nm^2": 1e-18,
+        "km²": 1e6,
+        "km^2": 1e6,
     }
 
 

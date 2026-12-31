@@ -1,30 +1,33 @@
-from typing import Optional, Literal
-import time
+from typing import Literal
 
-import numpy as np
 import nidaqmx
+import numpy as np
 from nidaqmx.constants import (
-    AcquisitionType, EncoderType, EncoderZIndexPhase, AngleUnits, ExportAction,
-    TimeUnits, CounterFrequencyMethod
+    AcquisitionType,
+    AngleUnits,
+    CounterFrequencyMethod,
+    EncoderType,
+    EncoderZIndexPhase,
+    ExportAction,
+    TimeUnits,
 )
 from nidaqmx.stream_readers import CounterReader
 
-from dirigo.components import units
 from dirigo.hw_interfaces.encoder import LinearEncoder, MultiAxisLinearEncoder
-from dirigo.plugins.scanners import CounterRegistry, validate_ni_channel, get_device
-
+from dirigo.plugins.scanners import CounterRegistry, get_device, validate_ni_channel
+from dirigo.quantity import Frequency, Length, SampleRate, Time
 
 
 class LinearEncoderViaNI(LinearEncoder):
     def __init__(self,
                  signal_a_channel: str, 
                  signal_b_channel: str,
-                 distance_per_pulse: units.Position, 
-                 sample_clock_channel: Optional[str] = None, 
-                 trigger_channel: Optional[str] = None,
+                 distance_per_pulse: Length, 
+                 sample_clock_channel: str | None = None, 
+                 trigger_channel: str | None = None,
                  timestamp_trigger_events: bool = False,
                  samples_per_channel: int = 4096, # Size of the buffer--set to 2X the expected number of samples to read at once
-                 min_pulse_width: units.Time = units.Time('90 ns'),
+                 min_pulse_width: Time = Time('90 ns'),
                  **kwargs):
         super().__init__(**kwargs) # sets axis
 
@@ -52,15 +55,15 @@ class LinearEncoderViaNI(LinearEncoder):
         else:
             self._trigger_channel = None
 
-        self._distance_per_pulse = units.Position(distance_per_pulse)
+        self._distance_per_pulse = Length(distance_per_pulse)
         self._samples_per_channel = samples_per_channel
         self._timestamp_trigger_events = timestamp_trigger_events
 
         self._min_pulse_width = float(min_pulse_width)
 
     def start_logging(self, 
-                      initial_position: units.Position, 
-                      expected_sample_rate: units.SampleRate | units.Frequency):
+                      initial_position: Length, 
+                      expected_sample_rate: SampleRate | Frequency):
         """Sets up the counter input task and starts it."""
         self._logging_task = nidaqmx.Task() # TODO give it a name
 
@@ -130,7 +133,7 @@ class LinearEncoderViaNI(LinearEncoder):
         return timestamps
     
     def start_triggering(self, 
-                         distance_per_trigger: units.Position,
+                         distance_per_trigger: Length,
                          direction: Literal['forward', 'reverse']
                          ) -> None:
         
@@ -220,7 +223,7 @@ class LinearEncoderViaNI(LinearEncoder):
             self._timestamp_task.close()
             del self._timestamp_task
 
-    def measure_pulse_frequency(self, measurement_time = units.Time('1 s')):
+    def measure_pulse_frequency(self, measurement_time = Time('1 s')):
         with nidaqmx.Task() as task:
             ctr = CounterRegistry.allocate_counter(self._device.name)
             chan = task.ci_channels.add_ci_freq_chan(
@@ -239,15 +242,15 @@ class LinearEncoderViaNI(LinearEncoder):
             task.stop()
             CounterRegistry.free_counter(ctr)
 
-        return units.Frequency(f)
+        return Frequency(f)
 
 
 class MultiAxisLinearEncodersViaNI(MultiAxisLinearEncoder):
     """Container for a multi-axis set of linear position quadrature encoders."""
     def __init__(self, 
-                 x_config: Optional[dict] = None, 
-                 y_config: Optional[dict] = None, 
-                 z_config: Optional[dict] = None, 
+                 x_config: dict | None = None, 
+                 y_config: dict | None = None, 
+                 z_config: dict | None = None, 
                  **kwargs):
         self._x = LinearEncoderViaNI(axis='x', **x_config) if x_config else None
         self._y = LinearEncoderViaNI(axis='y', **y_config) if y_config else None
@@ -271,7 +274,7 @@ class MultiAxisLinearEncodersViaNI(MultiAxisLinearEncoder):
             raise RuntimeError("Z encoder not initialized")
         return self._z
     
-    def start_logging(self, initial_position: list[units.Position], line_rate: units.Frequency):
+    def start_logging(self, initial_position: list[Length], line_rate: Frequency):
         """Starts logging on all available encoders.
         
         Expects to be passed a reference to the hardware container, needed to

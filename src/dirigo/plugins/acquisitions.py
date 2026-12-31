@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 from platformdirs import user_config_dir
 
-from dirigo.components import io, units
+from dirigo import io
 from dirigo.components.hardware import NotConfiguredError
 from dirigo.components.profiling import timer
 from dirigo.hw_interfaces.camera import LineCamera, TriggerModes
@@ -33,6 +33,7 @@ from dirigo.hw_interfaces.scanner import (
     Waveforms,
 )
 from dirigo.hw_interfaces.stage import MultiAxisStage
+from dirigo.quantity import Angle, Frequency, Length, PowerRange, Time
 from dirigo.sw_interfaces.acquisition import (
     Acquisition,
     AcquisitionProduct,
@@ -97,15 +98,15 @@ class LineAcquisitionRuntimeInfo:
     Makes runtime LineAcquisition info and parameters available.
     """
     start_time: datetime.datetime | None
-    line_rate: units.Frequency
-    scanner_amplitude: units.Angle
-    laser_wavelength: units.Position | None
+    line_rate: Frequency
+    scanner_amplitude: Angle
+    laser_wavelength: Length | None
     laser_intensity_fraction: float | None
-    laser_intensity_range: units.PowerRange | None
+    laser_intensity_range: PowerRange | None
     digitizer_bit_depth: int
     digitizer_trigger_offset: int
     n_channels: int
-    stage_scanner_angle: units.Angle = units.Angle(0)
+    stage_scanner_angle: Angle = Angle(0)
     line_distortion: LineDistortion = field(default_factory=LineDistortion)
     line_gradient: LineGradient = field(default_factory=LineGradient)
 
@@ -123,7 +124,7 @@ class LineAcquisitionRuntimeInfo:
 
         try:
             i_min, i_max = io.load_laser_intensity_calibration(wavelength)
-            laser_intensity_range = units.PowerRange(i_min, i_max)
+            laser_intensity_range = PowerRange(i_min, i_max)
         except FileNotFoundError:
             laser_intensity_range = None
     
@@ -169,13 +170,13 @@ class LineAcquisitionRuntimeInfo:
 
         laser_wavelength = d.get("laser_wavelength", None)
         if laser_wavelength is not None:
-            laser_wavelength = units.Position(laser_wavelength)
+            laser_wavelength = Length(laser_wavelength)
         laser_intensity_fraction = d.get("laser_intensity_fraction", None)
         if laser_intensity_fraction is not None:
             laser_intensity_fraction = float(laser_intensity_fraction)
-        laser_intensity_range: units.PowerRange | None = d.get("laser_intensity_range", None)
+        laser_intensity_range: PowerRange | None = d.get("laser_intensity_range", None)
         if laser_intensity_range is not None:
-            laser_intensity_range = units.PowerRange(
+            laser_intensity_range = PowerRange(
                 min=laser_intensity_range["min"],
                 max=laser_intensity_range["max"],
             )
@@ -198,15 +199,15 @@ class LineAcquisitionRuntimeInfo:
 
         return cls(
             start_time=st,
-            line_rate=units.Frequency(d['line_rate']),
-            scanner_amplitude=units.Angle(d['scanner_amplitude']),
+            line_rate=Frequency(d['line_rate']),
+            scanner_amplitude=Angle(d['scanner_amplitude']),
             laser_wavelength=laser_wavelength,
             laser_intensity_fraction=laser_intensity_fraction,
             laser_intensity_range=laser_intensity_range,
             digitizer_bit_depth=int(d['digitizer_bit_depth']),
             digitizer_trigger_offset=int(d['digitizer_trigger_offset']),
             n_channels=int(d['n_channels']),
-            stage_scanner_angle=units.Angle(d['stage_scanner_angle']),
+            stage_scanner_angle=Angle(d['stage_scanner_angle']),
             line_distortion=LineDistortion(
                 magnification=float(distortion.get("magnification", 1.0)),
                 distortion=float(distortion.get("distortion", 0.0)),
@@ -229,7 +230,7 @@ class CameraAcquisitionRuntimeInfo:
     camera_bit_depth: int
     n_channels: int
     frame_grabber_bytes_per_pixel: int | None = None
-    stage_camera_angle: units.Angle | None = None
+    stage_camera_angle: Angle | None = None
     line_distortion: LineDistortion = field(default_factory=LineDistortion)
     line_gradient: LineGradient = field(default_factory=LineGradient)
 
@@ -265,7 +266,7 @@ class CameraAcquisitionRuntimeInfo:
                 if d.get("frame_grabber_bytes_per_pixel") is not None
                 else None
             ),
-            stage_camera_angle=units.Angle(d['stage_camera_angle']),
+            stage_camera_angle=Angle(d['stage_camera_angle']),
         )
     
     def to_dict(self) -> dict:
@@ -396,8 +397,8 @@ class LineCameraAcquisitionSpec(AcquisitionSpec):
     LineCameraSpectrumAcquisition for one or more spectral measurements
     """
     def __init__(self,
-                 integration_time: units.Time | str, # e.g. "1 ms"
-                 line_period: units.Time | str, # TODO allow either line_rate or line_period
+                 integration_time: Time | str, # e.g. "1 ms"
+                 line_period: Time | str, # TODO allow either line_rate or line_period
                  pixels_per_line: int,
                  lines_per_buffer: int,
                  buffers_per_acquisition: int = 1, # -1 codes for unlimited
@@ -406,8 +407,8 @@ class LineCameraAcquisitionSpec(AcquisitionSpec):
                  ):
         super().__init__()
 
-        self.integration_time = units.Time(integration_time)
-        self.line_period = units.Time(line_period)
+        self.integration_time = Time(integration_time)
+        self.line_period = Time(line_period)
         if not isinstance(roi_start_pixel, int) or roi_start_pixel < 0:
             raise ValueError("ROI start pixel must be an integer > 0")
         self.roi_start_pixel = roi_start_pixel
@@ -472,9 +473,9 @@ class LineCameraAcquisition(Acquisition):
         self.hw.frame_grabber.lines_per_buffer = self.spec.lines_per_buffer
 
     @property
-    def line_rate(self) -> units.Frequency:
+    def line_rate(self) -> Frequency:
         """Inverse line period (if provided)"""
-        return units.Frequency(1 / self.spec.line_period)
+        return Frequency(1 / self.spec.line_period)
     
     def _get_free_product(self) -> AcquisitionProduct:
         return super()._get_free_product() # type: ignore
@@ -528,8 +529,8 @@ class LineAcquisitionSpec(SampleAcquisitionSpec):
     MAX_PIXEL_SIZE_ADJUSTMENT = 0.01
     def __init__(
         self,
-        line_width: units.Position | str,
-        pixel_size: units.Position | str,
+        line_width: Length | str,
+        pixel_size: Length | str,
         lines_per_buffer: int,
         line_duty_cycle: float,
         bidirectional_scanning: bool = False,
@@ -541,11 +542,11 @@ class LineAcquisitionSpec(SampleAcquisitionSpec):
         
         self.bidirectional_scanning = bidirectional_scanning 
         if pixel_time:
-            self.pixel_time = units.Time(pixel_time)
+            self.pixel_time = Time(pixel_time)
         else:
             self.pixel_time = None # None codes for non-constant pixel time (ie resonant scanning)
-        self.line_width = units.Position(line_width)
-        psize = units.Position(pixel_size)
+        self.line_width = Length(line_width)
+        psize = Length(pixel_size)
 
         # Adjust pixel size such that line_width/pixel_size is an integer
         self.pixel_size = self.line_width / round(self.line_width / psize)
@@ -625,7 +626,7 @@ class LineAcquisition(SampleAcquisition):
                 T_exact *= 2.0
 
             # Fast axis period should be multiple of ao sample resolution
-            dt = units.Time(digi.acquire.record_length_step / fast_scanner._ao_sample_rate) 
+            dt = Time(digi.acquire.record_length_step / fast_scanner._ao_sample_rate) 
             T_rounded = round(T_exact / dt) * dt
             fast_scanner.frequency = 1 / T_rounded 
             if self.spec.bidirectional_scanning:
@@ -638,7 +639,7 @@ class LineAcquisition(SampleAcquisition):
             # for res scanner most parameters are fixed: frequency, waveform, duty cycle 
             # adjustable: amplitude
             spatial_fill_fraction = np.sin(np.pi/2 * self.spec.line_duty_cycle)
-            extended_scan_width = units.Position(
+            extended_scan_width = Length(
                 self.spec.line_width / spatial_fill_fraction)
             fast_scanner.amplitude = optics.object_position_to_scan_angle(
                 extended_scan_width
@@ -823,7 +824,7 @@ class LineAcquisition(SampleAcquisition):
                 if hasattr(fast_scanner, 'input_delay'):
                     delay = fast_scanner.input_delay
                 else: 
-                    delay = units.Time(0)
+                    delay = Time(0)
 
                 if not hasattr(fast_scanner, "ramp_time_fraction"):
                     # unidirectional but scanner doesn't support arbitrary asymmetric waveform, so halve the period
@@ -835,7 +836,7 @@ class LineAcquisition(SampleAcquisition):
                 
         elif self.hw.digitizer.streaming_mode == StreamingMode.CONTINUOUS:
             # For continuous streaming, we record 100% of the time (including flyback) 
-            nominal_period = units.Time(1 / self.hw.fast_raster_scanner.frequency)
+            nominal_period = Time(1 / self.hw.fast_raster_scanner.frequency)
             record_length = nominal_period * digitizer_rate
 
         else:
@@ -854,7 +855,7 @@ class LineAcquisition(SampleAcquisition):
         return record_length
     
     @cached_property
-    def buffer_rate(self) -> units.Frequency:
+    def buffer_rate(self) -> Frequency:
         return self.runtime_info.line_rate / self._records_per_buffer
     
     @classmethod
@@ -864,21 +865,21 @@ class LineAcquisition(SampleAcquisition):
 
 class LineCameraLineAcquisitionSpec(LineCameraAcquisitionSpec):
     def __init__(self, 
-                 line_width: units.Position | str,
-                 pixel_size: units.Position | str,  
-                 integration_time: units.Time | str,
-                 line_period: units.Time | str,
+                 line_width: Length | str,
+                 pixel_size: Length | str,  
+                 integration_time: Time | str,
+                 line_period: Time | str,
                  lines_per_buffer: int,               
                  **kwargs):
         """
         Specify a line scan camera 1-D line acquisition.
         Note: `line_width` will be adjusted such that it is divisible by `pixel_size`
         """
-        self.pixel_size = units.Position(pixel_size)
+        self.pixel_size = Length(pixel_size)
 
-        lw = units.Position(line_width)
+        lw = Length(line_width)
         pixels_per_line = round(lw / self.pixel_size)
-        self.line_width = units.Position(pixels_per_line * self.pixel_size)
+        self.line_width = Length(pixels_per_line * self.pixel_size)
 
         super().__init__(
             integration_time=integration_time,
@@ -947,19 +948,19 @@ class FrameAcquisitionSpec(LineAcquisitionSpec):
     """Specifications for frame series acquisition"""
     MAX_PIXEL_HEIGHT_ADJUSTMENT = 0.01
     def __init__(self, 
-                 frame_height: str | units.Position, 
+                 frame_height: str | Length, 
                  frames_per_acquisition: int,
-                 pixel_height: str | units.Position = "", # leave empty to set pixel height = width
+                 pixel_height: str | Length = "", # leave empty to set pixel height = width
                  **kwargs):
         # set some parameters early so line_per_frame property can work properly
         self.pixel_size = kwargs["pixel_size"]
         self.bidirectional_scanning = kwargs["bidirectional_scanning"]
         
-        self.frame_height = units.Position(frame_height)
+        self.frame_height = Length(frame_height)
         if pixel_height == "":
-            p_height = units.Position(self.pixel_size)
+            p_height = Length(self.pixel_size)
         else:
-            p_height = units.Position(pixel_height)
+            p_height = Length(pixel_height)
 
         self.pixel_height = self.frame_height / round(self.frame_height / p_height)
         if abs(self.pixel_height - p_height) / p_height > self.MAX_PIXEL_HEIGHT_ADJUSTMENT:
@@ -1015,7 +1016,7 @@ class FrameAcquisition(LineAcquisition):
 
     @property
     def _flyback_periods(self) -> int:
-        scan_period: units.Time = 1 / self.hw.fast_raster_scanner.frequency
+        scan_period: Time = 1 / self.hw.fast_raster_scanner.frequency
         flyback_time = self.hw.slow_raster_scanner.flyback_time
         return max(1, round(flyback_time / scan_period))
 
@@ -1060,19 +1061,19 @@ class FrameAcquisition(LineAcquisition):
 class StackAcquisitionSpec(FrameAcquisitionSpec):
     """Common Z-stack geometry, independent of how the axial motion is driven."""
     def __init__(self, 
-                 z_range: dict | units.PositionRange,  
-                 depth_spacing: str | units.Position,
+                 z_range: dict | LengthRange,  
+                 depth_spacing: str | Length,
                  z_direction: str | AxialDirection = AxialDirection.POSITIVE,
                  **kwargs):
         kwargs['frames_per_acquisition'] = -1   # allow unlimited frames in child FrameAcquisition
         super().__init__(**kwargs)
 
-        if isinstance(z_range, units.PositionRange):
+        if isinstance(z_range, LengthRange):
             self.z_range = z_range
         else:
-            self.z_range = units.PositionRange(**z_range)
+            self.z_range = LengthRange(**z_range)
 
-        self.depth_spacing = units.Position(depth_spacing)
+        self.depth_spacing = Length(depth_spacing)
         if self.depth_spacing <= 0:
             raise ValueError("Stack depth spacing must be greater than 0.")
 
@@ -1185,7 +1186,7 @@ class StepAndHoldStackAcquisition(StackAcquisition):
         return super().get_specification(spec_name) # type: ignore
     
     @property
-    def _z_start(self) -> units.Position:
+    def _z_start(self) -> Length:
         """First plane of the stack, depending on sweep direction."""
         if self.spec.z_direction == AxialDirection.POSITIVE:
             return self.spec.z_range.min
@@ -1193,17 +1194,17 @@ class StepAndHoldStackAcquisition(StackAcquisition):
             return self.spec.z_range.max
 
     @property
-    def z_undershoot(self) -> units.Position:
+    def z_undershoot(self) -> Length:
         """
         Pre-position on the far side of the first plane so the move into
         _z_start takes up backlash. Undershoot direction follows the sweep:
         approach a +z stack from below, a -z stack from above.
         """
-        return units.Position(self._z_start - self.spec.z_direction.sign * self._z_axis.backlash)
+        return Length(self._z_start - self.spec.z_direction.sign * self._z_axis.backlash)
 
-    def _depth_position(self, k: int) -> units.Position:
+    def _depth_position(self, k: int) -> Length:
         """Target position of plane k (0-indexed), signed by sweep direction."""
-        return units.Position(
+        return Length(
             self._z_start + self.spec.z_direction.sign * k * self.spec.depth_spacing
         )
 
@@ -1257,27 +1258,27 @@ class ContinuousStackAcquisition(StackAcquisition):
         return self.spec.z_direction.sign
 
     @property
-    def _z_lead_in(self) -> units.Position:
+    def _z_lead_in(self) -> Length:
         """
         Point at which the sweep begins.
 
         The distance between this point and _z_start allows the stage to
         accelerate before entering the published Z range.
         """
-        return units.Position(
+        return Length(
             self._z_start 
             - self._sweep_sign * self.spec.lead_in_depths * self.spec.depth_spacing
         )
 
     @property
-    def _z_start(self) -> units.Position:
+    def _z_start(self) -> Length:
         """First nominal plane of each volume."""
         if self.spec.z_direction == AxialDirection.POSITIVE:
             return self.spec.z_range.min
         return self.spec.z_range.max
 
     @property
-    def _sweep_target(self) -> units.Position:
+    def _sweep_target(self) -> Length:
         """
         Target beyond the last nominal plane.
 
@@ -1285,9 +1286,9 @@ class ContinuousStackAcquisition(StackAcquisition):
         inside the requested Z range are being acquired.
         """
         extra_travel = (self.n_depths + self.spec.lead_in_depths) * self.spec.depth_spacing
-        return units.Position(self._z_start + self._sweep_sign * extra_travel)
+        return Length(self._z_start + self._sweep_sign * extra_travel)
 
-    def _has_entered_stack(self, z: units.Position) -> bool:
+    def _has_entered_stack(self, z: Length) -> bool:
         """
         Return True once the frame position is within half a plane of the
         first nominal stack position.

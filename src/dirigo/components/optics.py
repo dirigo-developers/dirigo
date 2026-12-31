@@ -1,6 +1,7 @@
 from typing import Literal
 
-from dirigo.components import io, units
+from dirigo.components import io
+from dirigo.quantity import Angle, Length
 
 
 class LaserScanningOptics:
@@ -13,7 +14,7 @@ class LaserScanningOptics:
         """
         fast_axis_correction (float): extends scan by factor to correct mag error
         """
-        self._objective_focal_length = units.Position(objective_focal_length)
+        self._objective_focal_length = Length(objective_focal_length)
         self._relay_magnification = float(relay_magnification)
         if orientation not in ["upright", "inverted"]:
             raise ValueError(f"Unsupported optics orientation, {orientation}")
@@ -23,7 +24,7 @@ class LaserScanningOptics:
         self.stage_scanner_angle = io.load_stage_scanner_angle()
 
     @property
-    def objective_focal_length(self) -> units.Position:
+    def objective_focal_length(self) -> Length:
         """Returns the objective focal length."""
         return self._objective_focal_length
 
@@ -39,7 +40,7 @@ class LaserScanningOptics:
         """Returns the orientation of the optical path in relation to the stage."""
         return self._orientation
 
-    def scan_angle_to_object_position(self, angle: units.Angle) -> units.Position:
+    def scan_angle_to_object_position(self, angle: Angle) -> Length:
         """
         Return the focus position for a certain scanner angle (optical).
 
@@ -47,9 +48,9 @@ class LaserScanningOptics:
         """
         objective_angle = angle / self.relay_magnification
         position = float(objective_angle) * self.objective_focal_length
-        return units.Position(position)
+        return Length(position)
 
-    def object_position_to_scan_angle(self, position: units.Position) -> units.Angle:
+    def object_position_to_scan_angle(self, position: Length) -> Angle:
         """
         Return the scanner angle (optical) required for a certain focus position.
 
@@ -58,7 +59,7 @@ class LaserScanningOptics:
         objective_angle = position / self.objective_focal_length
         angle = objective_angle * self.relay_magnification
 
-        return units.Angle(angle)
+        return Angle(angle)
 
 
 class CameraOptics:
@@ -81,7 +82,7 @@ class CameraOptics:
         self._orientation = orientation
 
         if focal_length is not None:
-            self._focal_length = units.Position(focal_length)
+            self._focal_length = Length(focal_length)
         else:
             self._focal_length = None
         if f_number is not None:

@@ -1,12 +1,12 @@
 import copy
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import ClassVar, Tuple, Callable, Optional
 
 import numpy as np
 from numba import njit, prange, types, uint8, int16, uint16, int64, float32
 
-from dirigo.components.units import IntRange
+from dirigo.quantity import IntRange
 from dirigo.sw_interfaces.worker import EndOfStream
 from dirigo.sw_interfaces.processor import Processor
 from dirigo.sw_interfaces.display import (
@@ -174,12 +174,22 @@ class DisplayChannel():
         self._color_vector = load_color_vector(color_vector_name)
         self._display_range = copy.copy(display_range)
 
+        if display_range.min < 0:
+            # int
+            if display_range.min < -128 or display_range.max > 127:
+                dt = np.int16
+            else:
+                dt = np.int8
+        else:
+            # uint
+            dt = np.uint16 if display_range.max > 255 else np.uint8
+
         self._input_values = np.arange(
             start=display_range.min,
             stop=display_range.max + 1, 
-            dtype=display_range.recommended_dtype
+            dtype=dt,
         )
-        self.recompute_lut() 
+        self.recompute_lut()
 
     @property
     def enabled(self) -> bool:
@@ -205,7 +215,7 @@ class DisplayChannel():
 
     @display_min.setter
     def display_min(self, value: int):
-        self._display_range.min = int(value)
+        self._display_range = replace(self._display_range, min=int(value))
 
     @property
     def display_max(self) -> int:
@@ -213,7 +223,7 @@ class DisplayChannel():
     
     @display_max.setter
     def display_max(self, value: int):
-        self._display_range.max = int(value)
+        self._display_range = replace(self._display_range, max=int(value))
 
     def recompute_lut(self):
         """Recompute this channel's LUT slice from current parameters"""
@@ -308,7 +318,7 @@ class FrameDisplay(Display):
 
         bpp = self.bits_per_pixel
         self._luts = np.zeros(
-            shape   = (nchannels, self.data_range.range, bpp), 
+            shape   = (nchannels, self.data_range.count, bpp), 
             dtype   = np.uint16
         )
         

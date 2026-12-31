@@ -5,7 +5,7 @@ import numpy as np
 from numba import complex64, float32, int16, int32, int64, njit, prange, types, uint16
 from scipy import fft
 
-from dirigo.components import io, units
+from dirigo.components import io
 from dirigo.components.profiling import timer
 from dirigo.plugins.acquisitions import (
     FrameAcquisition,
@@ -15,6 +15,7 @@ from dirigo.plugins.acquisitions import (
     LineCameraLineAcquisition,
     LineCameraLineAcquisitionSpec,
 )
+from dirigo.quantity import Angle, Frequency, IntRange, Length, SampleRate, Time
 from dirigo.sw_interfaces.acquisition import Acquisition, AcquisitionProduct
 from dirigo.sw_interfaces.processor import Processor, ProcessorProduct
 from dirigo.sw_interfaces.worker import EndOfStream
@@ -215,12 +216,12 @@ class RasterFrameProcessor(Processor[Acquisition]):
 
         if "galvo" in system_config.fast_raster_scanner['type'].lower():
             self._fast_scanner_frequency = self._acquisition.runtime_info.line_rate
-            delay = units.Time(system_config.fast_raster_scanner['input_delay'])
+            delay = Time(system_config.fast_raster_scanner['input_delay'])
             self._trigger_error = delay * self._sample_clock_rate
             
         elif "resonant" in system_config.fast_raster_scanner['type'].lower():
             # Set a preliminary fast axis frequency
-            self._fast_scanner_frequency = units.Frequency(system_config.fast_raster_scanner['frequency'])
+            self._fast_scanner_frequency = Frequency(system_config.fast_raster_scanner['frequency'])
             try:
                 # anticipate correct phase delay from calibration table
                 self._initial_trigger_error = self.calibrated_trigger_delay(
@@ -489,7 +490,7 @@ class RasterFrameProcessor(Processor[Acquisition]):
         #     return np.nan
         return lag - crop_rounding_offset
     
-    def calibrated_trigger_delay(self, scanner_amplitude: units.Angle) -> float:
+    def calibrated_trigger_delay(self, scanner_amplitude: Angle) -> float:
         ampls, freqs, phases = io.load_scanner_calibration()
 
         phase = np.interp(scanner_amplitude, ampls, phases)
@@ -499,7 +500,7 @@ class RasterFrameProcessor(Processor[Acquisition]):
         return (phase / TWO_PI) * (digitizer_rate / frequency)
     
     @cached_property
-    def _sample_clock_rate(self) -> units.SampleRate:
+    def _sample_clock_rate(self) -> SampleRate:
         return self._acquisition.digitizer_profile.sample_clock.rate
     
     @property
@@ -516,7 +517,7 @@ class RasterFrameProcessor(Processor[Acquisition]):
 
         May be higher than the native bit depth of the data capture device.
         """
-        return units.IntRange(
+        return IntRange(
             min=-2**(self.BITS_PRECISION - 1), 
             max=2**(self.BITS_PRECISION - 1) - 1
         )
@@ -610,7 +611,7 @@ class LineCameraLineProcessor(Processor[LineCameraLineAcquisition]):
         """Returns array of the pixel start indexes for resampling (dewarping)"""
         eps = 1e-9
 
-        psns = units.Position(self._acquisition.system_config.line_camera['pixel_size'])
+        psns = Length(self._acquisition.system_config.line_camera['pixel_size'])
         m = float(self._acquisition.system_config.camera_optics['magnification'])
         line_width = self._acquisition.spec.line_width
         wroi = line_width / (psns / m)
@@ -643,7 +644,7 @@ class LineCameraLineProcessor(Processor[LineCameraLineAcquisition]):
 
         May be higher than the native bit depth of the data capture device.
         """
-        return units.IntRange(
+        return IntRange(
             min=-2**15, 
             max=2**15 - 1
         )
@@ -764,7 +765,7 @@ class RollingAverageProcessor(Processor[RasterFrameProcessor]):
                             ring_frame_buffer_shape = (self.n_frame_average,) + frame_shape
                             self._average_buffer = np.zeros(
                                 shape=ring_frame_buffer_shape, 
-                                dtype=self.data_range.recommended_dtype
+                                dtype=np.int16
                             )
                             self._i = 0
 
@@ -792,7 +793,7 @@ class RollingAverageProcessor(Processor[RasterFrameProcessor]):
             self._publish(None)
 
     @property
-    def data_range(self) -> units.IntRange:
+    def data_range(self) -> IntRange:
         return self._data_range
 
 
@@ -827,5 +828,5 @@ class AxialPeakFinderProcessor(Processor[RasterFrameProcessor]):
         print("Signal peak:", self._depths[i])
 
     @property
-    def data_range(self) -> units.IntRange:
+    def data_range(self) -> IntRange:
         return self._data_range

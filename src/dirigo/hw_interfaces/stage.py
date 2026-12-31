@@ -1,12 +1,22 @@
-from typing import ClassVar
+import time
+from abc import abstractmethod
 from dataclasses import dataclass
 from functools import cached_property
-from abc import abstractmethod
-import time
+from typing import ClassVar
 
-from dirigo.components import units
 from dirigo.hw_interfaces.hw_interface import HardwareInterface
-
+from dirigo.quantity import (
+    Acceleration,
+    Angle,
+    AngleRange,
+    AngularAcceleration,
+    AngularVelocity,
+    Length,
+    Quantity,
+    QuantityRange,
+    Time,
+    Velocity,
+)
 
 
 @dataclass
@@ -29,7 +39,7 @@ class Stage(HardwareInterface):
     """
     attr_name = "stage"
     VALID_AXES = {} # subclasses must overwrite with allowed axes labels e.g. 'x'
-    SLEEP_INTERVAL = units.Time('1 ms')
+    SLEEP_INTERVAL = Time('1 ms')
 
     @staticmethod
     def _validate_limits_dict(limits_dict):
@@ -67,7 +77,7 @@ class Stage(HardwareInterface):
 
     @property
     @abstractmethod
-    def backlash(self) -> units.UnitQuantity:
+    def backlash(self) -> Quantity:
         """
         Amount of backlash for this axis.
         
@@ -77,18 +87,18 @@ class Stage(HardwareInterface):
 
     @property
     @abstractmethod
-    def position_limits(self) -> units.RangeWithUnits:
+    def position_limits(self) -> QuantityRange:
         """Returns an object describing the stage movement limits."""
         pass
 
     @property
     @abstractmethod
-    def position(self) -> units.UnitQuantity:
+    def position(self) -> Quantity:
         """The current position."""
         pass
 
     @abstractmethod 
-    def move_to(self, position: units.UnitQuantity, blocking: bool = False):
+    def move_to(self, position: Quantity, blocking: bool = False):
         """
         Initiate move to specified position.
 
@@ -104,7 +114,7 @@ class Stage(HardwareInterface):
         pass
 
     @abstractmethod
-    def move_velocity(self, velocity: units.Velocity):
+    def move_velocity(self, velocity: Velocity):
         """"
         Initiate movement at velocity until stopped.
         """
@@ -143,7 +153,7 @@ class Stage(HardwareInterface):
         
     @property
     @abstractmethod
-    def max_velocity(self) -> units.UnitQuantity:
+    def max_velocity(self) -> Quantity:
         """
         Return the current maximum velocity setting.
 
@@ -154,12 +164,12 @@ class Stage(HardwareInterface):
 
     @max_velocity.setter
     @abstractmethod
-    def max_velocity(self, value:units.UnitQuantity):
+    def max_velocity(self, value:Quantity):
         pass
 
     @property
     @abstractmethod
-    def acceleration(self) -> units.UnitQuantity:
+    def acceleration(self) -> Quantity:
         """
         Return the current acceleration used during ramp up/down phase of move.
         """
@@ -167,7 +177,7 @@ class Stage(HardwareInterface):
 
     @acceleration.setter
     @abstractmethod
-    def acceleration(self, value: units.UnitQuantity):
+    def acceleration(self, value: Quantity):
         pass
 
 
@@ -187,42 +197,42 @@ class LinearStage(Stage):
     ):
         super().__init__(axis, **kwargs)
 
-        backlash = units.Position(backlash)
+        backlash = Length(backlash)
         if backlash < 0:
             raise ValueError(f"Backlash cannot be less than 0, got {backlash}")
         self._backlash = backlash
 
         self._sign = -1 if invert_direction else 1
-        self._position_offset = units.Position(position_offset)
+        self._position_offset = Length(position_offset)
 
     # --- Coordinate transforms ---
-    def _device_to_dirigo(self, device_pos: units.Position) -> units.Position:
+    def _device_to_dirigo(self, device_pos: Length) -> Length:
         return self._sign * device_pos + self._position_offset
 
-    def _dirigo_to_device(self, dirigo_pos: units.Position) -> units.Position:
+    def _dirigo_to_device(self, dirigo_pos: Length) -> Length:
         return self._sign * (dirigo_pos - self._position_offset)
 
     # --- Public API ---
     @property
-    def backlash(self) -> units.Position:
+    def backlash(self) -> Length:
         """Amount of backlash declared in the system configuration, or zero."""
         return self._backlash
     
     @property
-    def position(self) -> units.Position:
+    def position(self) -> Length:
         """Current position in Dirigo coordinates."""
         return self._device_to_dirigo(self._get_device_position())
 
     @cached_property
-    def position_limits(self) -> units.PositionRange:
+    def position_limits(self) -> LengthRange:
         """Movement limits in Dirigo coordinates."""
         dev_lims = self._get_device_position_limits()
         lo = self._device_to_dirigo(dev_lims.min)
         hi = self._device_to_dirigo(dev_lims.max)
         lo, hi = sorted((lo, hi))
-        return units.PositionRange(min=lo, max=hi)
+        return LengthRange(min=lo, max=hi)
     
-    def move_to(self, position: units.Position, blocking: bool = False):
+    def move_to(self, position: Length, blocking: bool = False):
         """
         Initiate move to a position.
 
@@ -231,30 +241,30 @@ class LinearStage(Stage):
         """
         self._move_to_device(self._dirigo_to_device(position), blocking)
 
-    def move_velocity(self, velocity: units.Velocity):
+    def move_velocity(self, velocity: Velocity):
         """Initiate movement at velocity until stopped."""
         self._move_velocity_device(self._sign * velocity)
 
     # --- Device-space abstract methods (plugins must implement) ----------------------
     @abstractmethod
-    def _get_device_position_limits(self) -> units.PositionRange: 
+    def _get_device_position_limits(self) -> LengthRange: 
         ...
 
     @abstractmethod
-    def _get_device_position(self) -> units.Position: 
+    def _get_device_position(self) -> Length: 
         ...
 
     @abstractmethod
-    def _move_to_device(self, position: units.Position, blocking: bool): 
+    def _move_to_device(self, position: Length, blocking: bool): 
         ...
 
     @abstractmethod
-    def _move_velocity_device(self, velocity: units.Velocity): 
+    def _move_velocity_device(self, velocity: Velocity): 
         ...
     
     @property
     @abstractmethod
-    def max_velocity(self) -> units.Velocity:
+    def max_velocity(self) -> Velocity:
         """
         Maximum velocity used in move operations.
 
@@ -264,17 +274,17 @@ class LinearStage(Stage):
 
     @max_velocity.setter
     @abstractmethod
-    def max_velocity(self, value:units.Velocity):
+    def max_velocity(self, value:Velocity):
         ...
 
     @property
     @abstractmethod
-    def acceleration(self) -> units.Acceleration:
+    def acceleration(self) -> Acceleration:
         """Acceleration used during ramp up/down phase of move."""
 
     @acceleration.setter
     @abstractmethod
-    def acceleration(self, value: units.Acceleration):
+    def acceleration(self, value: Acceleration):
         ...
 
 
@@ -312,31 +322,31 @@ class RotationStage(Stage):
 
         # Validate limits
         self._validate_limits_dict(limits)
-        self._limits = units.AngleRange(**limits)
+        self._limits = AngleRange(**limits)
 
         # validate backlash
-        backlash = units.Angle(backlash)
+        backlash = Angle(backlash)
         if backlash < 0:
             raise ValueError(f"Backlash cannot be less than 0, got {backlash}")
         self._backlash = backlash
     
     @property
-    def backlash(self) -> units.Angle:
+    def backlash(self) -> Angle:
         return self._backlash
 
     @property
-    def position_limits(self) -> units.AngleRange:
+    def position_limits(self) -> AngleRange:
         """Returns an object describing the stage angular position limits."""
         # these stages may have no limits, how to handle this?
         return self._limits
     
     @property
     @abstractmethod
-    def position(self) -> units.Angle:
+    def position(self) -> Angle:
         ...
     
     @abstractmethod 
-    def move_to(self, angle: units.Angle, blocking: bool = False):
+    def move_to(self, angle: Angle, blocking: bool = False):
         """
         Initiate move to specified angular position.
 
@@ -345,14 +355,14 @@ class RotationStage(Stage):
         """
     
     @abstractmethod 
-    def move_velocity(self, velocity: units.AngularVelocity):
+    def move_velocity(self, velocity: AngularVelocity):
         """
         Initiate move at specified angular velocity.
         """
 
     @property
     @abstractmethod
-    def max_velocity(self) -> units.AngularVelocity:
+    def max_velocity(self) -> AngularVelocity:
         """
         Return the current maximum angular velocity setting.
 
@@ -363,12 +373,12 @@ class RotationStage(Stage):
 
     @max_velocity.setter
     @abstractmethod
-    def max_velocity(self, value:units.AngularVelocity):
+    def max_velocity(self, value:AngularVelocity):
         pass
 
     @property
     @abstractmethod
-    def acceleration(self) -> units.AngularAcceleration:
+    def acceleration(self) -> AngularAcceleration:
         """
         Return the angular acceleration used during ramp up/down phase of move.
         """
@@ -376,7 +386,7 @@ class RotationStage(Stage):
 
     @acceleration.setter
     @abstractmethod
-    def acceleration(self, value: units.AngularAcceleration):
+    def acceleration(self, value: AngularAcceleration):
         pass
 
 

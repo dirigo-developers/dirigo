@@ -1,8 +1,8 @@
 from math import asin, sin, sqrt
 
-from dirigo import units
 from dirigo.hw_interfaces.beam_attenuator import BeamAttenuator
 from dirigo.hw_interfaces.stage import RotationStage
+from dirigo.quantity import Angle
 
 
 class HalfWavePlateAttenuator(BeamAttenuator):
@@ -20,14 +20,14 @@ class HalfWavePlateAttenuator(BeamAttenuator):
     def __init__(
         self,
         *,
-        min_transmission_position: str | units.Angle,
+        min_transmission_position: str | Angle,
         rotation_stage: RotationStage,
         limits: dict | None = None,
         **kwargs: object,
     ) -> None:
         super().__init__(limits=limits, **kwargs)
 
-        self._min_position = units.Angle(min_transmission_position)
+        self._min_position = Angle(min_transmission_position)
 
         if not isinstance(rotation_stage, RotationStage):
             raise TypeError(
@@ -44,13 +44,13 @@ class HalfWavePlateAttenuator(BeamAttenuator):
     def set_fraction(self, fraction: float, blocking: bool = False) -> None:
         fraction = float(fraction)
 
-        if not self.fraction_limits.within_range(fraction):
+        if fraction not in self.fraction_limits:
             raise ValueError(
                 f"Requested fraction {fraction} is outside allowed range "
                 f"{self.fraction_limits.min} to {self.fraction_limits.max}."
             )
 
-        angle = units.Angle(asin(sqrt(fraction)) / 2)
+        angle = Angle(asin(sqrt(fraction)) / 2)
         self._stage.move_to(self._min_position + angle, blocking)
 
     @property

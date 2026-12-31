@@ -1,8 +1,8 @@
 from abc import ABC, abstractmethod
 from typing import ClassVar
 
-from dirigo import units
 from dirigo.hw_interfaces.hw_interface import HardwareInterface
+from dirigo.quantity import FloatRange
 
 
 class BeamAttenuator(HardwareInterface, ABC):
@@ -22,15 +22,15 @@ class BeamAttenuator(HardwareInterface, ABC):
 
     attr_name = "beam_attenuator"
 
-    DEFAULT_LIMITS: ClassVar[units.FloatRange] = units.FloatRange(0.0, 1.0)
+    DEFAULT_LIMITS: ClassVar[FloatRange] = FloatRange(0.0, 1.0)
 
-    def __init__(self, limits: units.FloatRange | dict | None = None) -> None:
+    def __init__(self, limits: FloatRange | dict | None = None) -> None:
 
         if limits is None:
             limits = self.DEFAULT_LIMITS
 
         if isinstance(limits, dict):
-            limits = units.FloatRange(**limits)
+            limits = FloatRange(**limits)
 
         if not (0.0 <= limits.min <= limits.max <= 1.0):
             raise ValueError(
@@ -41,7 +41,7 @@ class BeamAttenuator(HardwareInterface, ABC):
         self._fraction_limits = limits
 
     @property
-    def fraction_limits(self) -> units.FloatRange:
+    def fraction_limits(self) -> FloatRange:
         """
         Allowed commanded transmission fraction range.
 

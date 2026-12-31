@@ -14,7 +14,6 @@ from nidaqmx.constants import (
 )
 from nidaqmx.stream_writers import AnalogMultiChannelWriter
 
-from dirigo.components import units
 from dirigo.hw_interfaces import digitizer as dgtz
 from dirigo.hw_interfaces.scanner import (
     FastRasterScanner,
@@ -24,6 +23,7 @@ from dirigo.hw_interfaces.scanner import (
     SlowRasterScanner,
     Waveforms,
 )
+from dirigo.quantity import Angle, Frequency, SampleRate, Time, Voltage, VoltageRange
 
 
 def get_device(device_name: str) -> nidaqmx.system.Device:
@@ -127,23 +127,23 @@ class CounterRegistry:
         cls._in_use.discard(counter_name)
 
 
-def get_min_ao_rate(device: nidaqmx.system.Device) -> units.SampleRate:
-    return units.SampleRate(device.ao_min_rate)
+def get_min_ao_rate(device: nidaqmx.system.Device) -> SampleRate:
+    return SampleRate(device.ao_min_rate)
 
 
-def get_max_ao_rate(device: nidaqmx.system.Device, n_channels: int = 1) -> units.SampleRate:
+def get_max_ao_rate(device: nidaqmx.system.Device, n_channels: int = 1) -> SampleRate:
     """Maximum supported AO rate according to NIDAQmx"""
     if device.product_category == ProductCategory.S_SERIES_DAQ:
         # These are the listed Specifications
         # In practice, we observed desync when >1 MS/s 2-chan w/ continuous regeneration
         if n_channels == 1:
-            return units.SampleRate("4 MS/s")
+            return SampleRate("4 MS/s")
         elif n_channels == 2:
-            return units.SampleRate("2.5 MS/s")
+            return SampleRate("2.5 MS/s")
         else:
             raise ValueError(f"Only 1 or 2 AO output channels allowed for NI S-series DAQ, got {n_channels}")
     else: # X-series
-        return units.SampleRate(device.ao_max_rate)
+        return SampleRate(device.ao_max_rate)
 
 
 
@@ -171,28 +171,28 @@ class ResonantScannerViaNI(ResonantScanner, FastRasterScanner):
             raise ValueError(
                 "analog_control_range must have 'min' and 'max' keys."
             )
-        self._analog_control_range = units.VoltageRange(**analog_control_range)
+        self._analog_control_range = VoltageRange(**analog_control_range)
 
         # Default: cycle start/stop to idle at idle amplitude
-        self._amplitude = units.Angle("0 deg")
+        self._amplitude = Angle("0 deg")
         self.start()
         self.stop()
 
     @property
-    def amplitude(self) -> units.Angle:
+    def amplitude(self) -> Angle:
         """Get the peak-to-peak amplitude, in optical angle."""
         return self._amplitude
 
     @amplitude.setter
-    def amplitude(self, new_ampl: units.Angle):
+    def amplitude(self, new_ampl: Angle):
         """Set the peak-to-peak amplitude."""
-        if not isinstance(new_ampl, units.Angle):
+        if not isinstance(new_ampl, Angle):
             raise TypeError(
                 f"`amplitude` must be set with Angle object. Got {type(new_ampl)}"
             )
 
         # Validate that the value is within the acceptable range
-        if not self.angle_limits.within_range(units.Angle(new_ampl/2)):
+        if Angle(new_ampl/2) not in self.angle_limits:
             raise ValueError(
                 f"Value for 'amplitude' outside settable range "
                 f"{self.angle_limits.min} to {self.angle_limits.max}. "
@@ -206,8 +206,8 @@ class ResonantScannerViaNI(ResonantScanner, FastRasterScanner):
         if self.running:
             self._apply_amplitude(new_ampl)
   
-    def _apply_amplitude(self, new_ampl: units.Angle):
-        ampl_fraction = new_ampl / self.angle_limits.range
+    def _apply_amplitude(self, new_ampl: Angle):
+        ampl_fraction = new_ampl / self.angle_limits.span
         analog_value =  ampl_fraction * self.analog_control_range.max
 
         # Set the analog value using nidaqmx
@@ -219,7 +219,7 @@ class ResonantScannerViaNI(ResonantScanner, FastRasterScanner):
             raise RuntimeError(f"Failed to set analog output: {e}") from e  
 
     @property
-    def analog_control_range(self) -> units.VoltageRange:
+    def analog_control_range(self) -> VoltageRange:
         """Returns an object describing the analog control range."""
         return self._analog_control_range
     
@@ -237,10 +237,10 @@ class PolygonScannerViaNI(PolygonScanner, FastRasterScanner):
 
 
 class GalvoScannerViaNI(GalvoScanner):
-    AO_RATE_LIMIT = units.SampleRate("500 kS/s") # beyond this rate is unnecessary for driving galvos
+    AO_RATE_LIMIT = SampleRate("500 kS/s") # beyond this rate is unnecessary for driving galvos
     def __init__(self, 
                  analog_control_channel: str, # e.g. 'Dev1/ao1'
-                 analog_control_range: dict | str | units.VoltageRange, # e.g. {'min': '-10 V', 'max': '10 V'}
+                 analog_control_range: dict | str | VoltageRange, # e.g. {'min': '-10 V', 'max': '10 V'}
                  **kwargs):
         
         super().__init__(**kwargs) # Sets axis & scan angle range
@@ -249,11 +249,11 @@ class GalvoScannerViaNI(GalvoScanner):
         device_name = self._analog_control_channel.split('/')[0]
         self._device = get_device(device_name)
 
-        if isinstance(analog_control_range, units.VoltageRange):
+        if isinstance(analog_control_range, VoltageRange):
             self._analog_control_range = analog_control_range
         elif isinstance(analog_control_range, str):
             try:
-                self._analog_control_range = units.VoltageRange(analog_control_range)
+                self._analog_control_range = VoltageRange(analog_control_range)
             except ValueError:
                 raise ValueError(
                     f"Invalid analog_control_range. Got (str): {analog_control_range}"
@@ -264,7 +264,7 @@ class GalvoScannerViaNI(GalvoScanner):
                 raise ValueError(
                     "`analog_control_range` must be a dictionary with 'min' and 'max' keys."
                 )
-            self._analog_control_range = units.VoltageRange(**analog_control_range)
+            self._analog_control_range = VoltageRange(**analog_control_range)
         else:
             raise TypeError(
                 f"Invalid analog_control_range type ({type(analog_control_range)})"
@@ -275,7 +275,7 @@ class GalvoScannerViaNI(GalvoScanner):
 
     def park(self):
         """Positions the scanner at the angle limit minimum."""
-        analog_value = units.Voltage(self.angle_limits.min * self._volts_per_radian)
+        analog_value = Voltage(float(self.angle_limits.min) * self._volts_per_radian)
         try:
             with nidaqmx.Task() as task: 
                 task.ao_channels.add_ao_voltage_chan(self._analog_control_channel)
@@ -298,11 +298,11 @@ class GalvoScannerViaNI(GalvoScanner):
         """Scaling factor between analog control voltge and optical scan angle."""
         s = -1 if self._invert else 1
 
-        return s*float(self._analog_control_range.range) / float(self.angle_limits.range)
+        return s*float(self._analog_control_range.span) / float(self.angle_limits.span)
     
     def generate_waveform(self, 
-                          sample_rate: units.SampleRate,
-                          rearm_time: units.Time = units.Time(0)) -> np.ndarray:
+                          sample_rate: SampleRate,
+                          rearm_time: Time = Time(0)) -> np.ndarray:
         # TODO, njit? parameters: waveform, amplitude, duty_cycle, waveform_length, samples_per_period
         """Returns are waveform vector in units of radian."""
         offset = self.offset # shifts whole waveform up or down (useful for alignment)
@@ -317,7 +317,7 @@ class GalvoScannerViaNI(GalvoScanner):
         
         elif self.waveform == Waveforms.LINEAR_UNIDIRECTIONAL:
             num_up = round(exact_samples_per_period * self.ramp_time_fraction)
-            A = self.amplitude
+            A = float(self.amplitude)
             F = num_up / waveform_length # fill fraction (aka duty cycle, %scan with usable data)
             F2 = (F + 1) / 2
             k = float(A) / (F*(F2**2 - F)) # acceleration constant
@@ -371,12 +371,12 @@ class GalvoScannerViaNI(GalvoScanner):
 
         return waveform * self._volts_per_radian
     
-    def generate_clock(self, sample_rate: units.SampleRate): 
+    def generate_clock(self, sample_rate: SampleRate): 
         # TODO, njit this? parameters: waveform, amplitude, duty_cycle, waveform_length, samples_per_period
         """Returns a digital signal representing the line or frame clock."""
         # TODO, adjustable phase?
         exact_samples_per_period = sample_rate / self.frequency
-        rearm_time = 0
+        rearm_time = Time(0)
         waveform_length = round(exact_samples_per_period - rearm_time * sample_rate)
 
         num_up = int(exact_samples_per_period * self.ramp_time_fraction) + 1
@@ -388,7 +388,7 @@ class GalvoScannerViaNI(GalvoScanner):
         
     # Intercept some setters so they do not change value of parameters during scan
     @GalvoScanner.frequency.setter
-    def frequency(self, new_frequency: units.Frequency):
+    def frequency(self, new_frequency: Frequency):
         if self._active:
             raise RuntimeError("Frequency is not adjustable while scanner is active.")
         else:
@@ -420,7 +420,7 @@ class GalvoWaveformWriter(threading.Thread):
     def __init__(self, 
                  fast_scanner: 'FastGalvoScannerViaNI | None' = None, 
                  slow_scanner: 'SlowGalvoScannerViaNI | None' = None,
-                 rearm_time: units.Time = units.Time(0)
+                 rearm_time: Time = Time(0)
                  ):
         super().__init__()
         self._stop_event = threading.Event()
@@ -428,9 +428,9 @@ class GalvoWaveformWriter(threading.Thread):
         self._fast_scanner = fast_scanner
         self._slow_scanner = slow_scanner
 
-        if not isinstance(rearm_time, units.Time):
-            raise ValueError("Rearm time must be set with a units.Time object")
-        if rearm_time < 0:
+        if not isinstance(rearm_time, Time):
+            raise TypeError("Rearm time must be set with a Time object")
+        if rearm_time < Time(0):
             raise ValueError("Rearm time must be greater than or equal to 0 seconds")
         self._rearm_time = rearm_time
 
@@ -440,12 +440,12 @@ class GalvoWaveformWriter(threading.Thread):
                                  "GalvoWaveformWriter")
             
             # If a fast scanner exists, use its AO task and its sample rate 
-            self._sample_rate = units.SampleRate(self._fast_scanner._ao_sample_rate)
+            self._sample_rate = SampleRate(self._fast_scanner._ao_sample_rate)
             self._ao_writer = AnalogMultiChannelWriter(self._fast_scanner._ao_task.out_stream)
 
         else:
             # If no fast scanner exist, then use the slow scanner and its sample rate
-            self._sample_rate = units.SampleRate(self._slow_scanner._ao_task.timing.samp_clk_rate)
+            self._sample_rate = SampleRate(self._slow_scanner._ao_task.timing.samp_clk_rate)
             self._ao_writer = AnalogMultiChannelWriter(self._slow_scanner._ao_task.out_stream)
 
         # Write once before starting the run loop
@@ -465,7 +465,7 @@ class GalvoWaveformWriter(threading.Thread):
                 # the task has not started yet, wait a while
                 print("Skipped writing waveform")
                 #print(e)
-                time.sleep(units.Time('2 ms'))
+                time.sleep(Time('2 ms'))
 
     def stop(self):
         self._stop_event.set()
@@ -769,7 +769,7 @@ class SlowGalvoScannerViaNI(GalvoScannerViaNI, SlowRasterScanner):
                 
                 n_periods = self._fast_scanner.frequency / self.frequency
                 rearm_periods = self._fast_scanner.frequency_error * n_periods
-                rearm_time = units.Time(rearm_periods / self._fast_scanner.frequency) 
+                rearm_time = Time(rearm_periods / self._fast_scanner.frequency) 
 
                 self._fclock_task = nidaqmx.Task("Frame clock")
 

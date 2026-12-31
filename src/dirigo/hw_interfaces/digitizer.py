@@ -10,8 +10,16 @@ from typing import TYPE_CHECKING, ClassVar, cast
 
 from platformdirs import user_config_dir
 
-from dirigo.components import units
 from dirigo.hw_interfaces.hw_interface import HardwareInterface
+from dirigo.quantity import (
+    IntRange,
+    Resistance,
+    SampleRate,
+    SampleRateRange,
+    Time,
+    Voltage,
+    VoltageRange,
+)
 
 if TYPE_CHECKING:
     from dirigo.sw_interfaces.acquisition import AcquisitionProduct
@@ -73,7 +81,7 @@ class ChannelCoupling(StrEnum):
 class ImpedanceMode(StrEnum):
     """Enumerate non-numeric impedance presets (e.g., high-Z)."""
     HIGH = "high" # for "high-Z"
-    # for 50 ohms, use a units.Resistance object instead
+    # for 50 ohms, use a Resistance object instead
 
 
 class InputMode(StrEnum):
@@ -127,11 +135,11 @@ class ExternalTriggerRange(StrEnum):
     TTL = "ttl"
 
     @property
-    def range(self) -> units.Voltage:
+    def range(self) -> Voltage:
         if self.value == "ttl":
-            return units.Voltage("5 V")
+            return Voltage("5 V")
     
-    def within_range(self, value: units.Voltage) -> bool:
+    def within_range(self, value: Voltage) -> bool:
         if self.value == "ttl":
             return 0 <= float(value) <= 5
 
@@ -151,14 +159,14 @@ class AuxiliaryIOMode(StrEnum):
 class SampleClockProfile:
     """Parseable, serializable description of a desired sample-clock setup."""
     source: SampleClockSource
-    rate: units.SampleRate
+    rate: SampleRate
     edge: SampleClockEdge = SampleClockEdge.RISING
 
     @classmethod
     def from_dict(cls, d: dict) -> "SampleClockProfile":
         return cls(
             source = SampleClockSource(str(d["source"]).lower()),
-            rate = units.SampleRate(d["rate"]),
+            rate = SampleRate(d["rate"]),
             edge = SampleClockEdge(str(d["edge"]).lower())
         )
 
@@ -168,9 +176,9 @@ class ChannelProfile:
     """Parseable, serializable description of a single input channel setup."""
     enabled: bool
     coupling: ChannelCoupling | None
-    impedance: units.Resistance | ImpedanceMode | None
-    input_range: units.VoltageRange | None
-    offset: units.Voltage | None = units.Voltage("0 V") 
+    impedance: Resistance | ImpedanceMode | None
+    input_range: VoltageRange | None
+    offset: Voltage | None = Voltage("0 V") 
     inverted: bool = False
 
     @classmethod
@@ -182,25 +190,25 @@ class ChannelProfile:
             coupling = ChannelCoupling(str(coupling_raw).lower())
 
         imp_raw = d.get("impedance")
-        impedance: units.Resistance | ImpedanceMode | None
+        impedance: Resistance | ImpedanceMode | None
         if imp_raw is None:
             impedance = None
         elif isinstance(imp_raw, float):
-            impedance = units.Resistance(imp_raw)
+            impedance = Resistance(imp_raw)
         else:
             s = str(imp_raw).lower()
             impedance = ImpedanceMode(s) if s in (e.value for e in ImpedanceMode) \
-                else units.Resistance(str(imp_raw))
+                else Resistance(str(imp_raw))
 
         rng = d.get("input_range")
         if isinstance(rng, dict):
-            input_range = units.VoltageRange(rng['min'], rng['max'])
+            input_range = VoltageRange(rng['min'], rng['max'])
         elif isinstance(rng, str):
-            input_range = units.VoltageRange(rng)
+            input_range = VoltageRange(rng)
         else:
             input_range = None
 
-        offset = units.Voltage(d.get("offset", "0 V"))
+        offset = Voltage(d.get("offset", "0 V"))
 
         return cls(
             enabled     = bool(d["enabled"]),
@@ -221,16 +229,16 @@ class TriggerProfile:
     """Parseable, serializable description of trigger configuration."""
     source: TriggerSource
     slope: TriggerSlope
-    level: units.Voltage | None
+    level: Voltage | None
     external_coupling: ExternalTriggerCoupling | None
-    external_impedance: units.Resistance | ImpedanceMode | None
-    external_range: units.VoltageRange | ExternalTriggerRange | None
+    external_impedance: Resistance | ImpedanceMode | None
+    external_range: VoltageRange | ExternalTriggerRange | None
 
     @classmethod
     def from_dict(cls, d: dict) -> "TriggerProfile":
         level = None
         if ("level" in d) and d["level"]:
-            level = units.Voltage(cast(str, d["level"]))
+            level = Voltage(cast(str, d["level"]))
 
         external_coupling = (
             ExternalTriggerCoupling(str(d["external_coupling"]).lower())
@@ -242,20 +250,20 @@ class TriggerProfile:
             if raw in (e.value for e in ImpedanceMode):
                 external_impedance = ImpedanceMode(raw)
             else:
-                external_impedance = units.Resistance(cast(str, d["external_impedance"]))
+                external_impedance = Resistance(cast(str, d["external_impedance"]))
         else:
             external_impedance = None
 
         if "external_range" in d:
             if isinstance(d["external_range"], dict):
-                external_range = units.VoltageRange(
+                external_range = VoltageRange(
                     min=d["external_range"]["min"], 
                     max=d["external_range"]["max"]
                 )
             elif isinstance(d["external_range"], str) and d["external_range"].lower() == "ttl":
                 external_range = ExternalTriggerRange.TTL
             else:
-                external_range = units.VoltageRange(d["external_range"]) # e.g "±5 V"
+                external_range = VoltageRange(d["external_range"]) # e.g "±5 V"
         else:
             external_range = None
 
@@ -282,12 +290,12 @@ class DigitizerProfile:
         # Replace VoltageRanges with dicts
         for ch in d["channels"]:
             vr = ch.get("input_range")
-            if isinstance(vr, units.VoltageRange):
+            if isinstance(vr, VoltageRange):
                 ch["input_range"] = vr.to_dict()
 
         trig = d["trigger"]
         vr = trig.get("external_range")
-        if isinstance(vr, units.VoltageRange):
+        if isinstance(vr, VoltageRange):
             trig["external_range"] = vr.to_dict()
         return d
      
@@ -377,13 +385,13 @@ class Channel(ABC):
 
     @property
     @abstractmethod
-    def impedance(self) -> units.Resistance | ImpedanceMode:
+    def impedance(self) -> Resistance | ImpedanceMode:
         """Input impedance setting (e.g., 50 Ohm, "High")."""
         pass
 
     @impedance.setter
     @abstractmethod
-    def impedance(self, impedance: units.Resistance | ImpedanceMode):
+    def impedance(self, impedance: Resistance | ImpedanceMode):
         """Set the input impedance.
         
         Must match one of the options provided by `impedance_options`.
@@ -392,19 +400,19 @@ class Channel(ABC):
 
     @property
     @abstractmethod
-    def impedance_options(self) -> Collection[units.Resistance | ImpedanceMode]:
+    def impedance_options(self) -> Collection[Resistance | ImpedanceMode]:
         """Set of available input impedance modes."""
         pass
 
     @property
     @abstractmethod
-    def input_range(self) -> units.VoltageRange: 
+    def input_range(self) -> VoltageRange: 
         """Voltage range for the channel."""
         pass
 
     @input_range.setter
     @abstractmethod
-    def input_range(self, range: units.VoltageRange):
+    def input_range(self, range: VoltageRange):
         """Set the voltage range for the channel.
         
         Must match one of the options provided by `range_options`.
@@ -413,19 +421,19 @@ class Channel(ABC):
 
     @property
     @abstractmethod
-    def range_options(self) -> Collection[units.VoltageRange]:
+    def range_options(self) -> Collection[VoltageRange]:
         """Set of available voltage ranges."""
         pass
 
     @property
     @abstractmethod
-    def offset(self) -> units.Voltage:
+    def offset(self) -> Voltage:
         """DC offset voltage"""
         pass
 
     @offset.setter
     @abstractmethod
-    def offset(self, offset: units.Voltage):
+    def offset(self, offset: Voltage):
         """Set the DC offset voltage.
 
         Must be within range specified by `offset_range`
@@ -434,7 +442,7 @@ class Channel(ABC):
 
     @property
     @abstractmethod
-    def offset_range(self) -> units.VoltageRange:
+    def offset_range(self) -> VoltageRange:
         """Settable range for analog DC offset."""
         pass
     
@@ -464,19 +472,19 @@ class SampleClock(ABC):
 
     @property
     @abstractmethod
-    def rate(self) -> units.SampleRate:
+    def rate(self) -> SampleRate:
         """Current sampling rate."""
         pass
 
     @rate.setter
     @abstractmethod
-    def rate(self, value: units.SampleRate):
+    def rate(self, value: SampleRate):
         """Set the sampling rate."""
         pass
     
     @property
     @abstractmethod
-    def rate_options(self) -> Collection[units.SampleRate] | units.SampleRateRange:
+    def rate_options(self) -> Collection[SampleRate] | SampleRateRange:
         """Supported sampling rates."""
         pass
 
@@ -548,19 +556,19 @@ class Trigger(ABC):
 
     @property
     @abstractmethod
-    def level(self) -> units.Voltage:
+    def level(self) -> Voltage:
         """Trigger level in volts."""
         pass
     
     @level.setter
     @abstractmethod
-    def level(self, level: units.Voltage):
+    def level(self, level: Voltage):
         """Set the trigger level."""
         pass
 
     @property
     @abstractmethod
-    def level_limits(self) -> units.VoltageRange:
+    def level_limits(self) -> VoltageRange:
         """Returns an object describing the supported trigger level range."""
         pass
 
@@ -587,13 +595,13 @@ class Trigger(ABC):
     
     @property
     @abstractmethod
-    def external_impedance(self) -> units.Resistance | ImpedanceMode: 
+    def external_impedance(self) -> Resistance | ImpedanceMode: 
         """Impedance of the external trigger input (numeric resistance or mode)."""
         pass
 
     @external_impedance.setter
     @abstractmethod
-    def external_impedance(self, imp: units.Resistance | ImpedanceMode): 
+    def external_impedance(self, imp: Resistance | ImpedanceMode): 
         """Set the external trigger input impedance.
         
         Must match one of `external_impedance_options`."""
@@ -601,19 +609,19 @@ class Trigger(ABC):
 
     @property
     @abstractmethod
-    def external_impedance_options(self) -> Collection[units.Resistance | ImpedanceMode]: 
+    def external_impedance_options(self) -> Collection[Resistance | ImpedanceMode]: 
         """Supported external trigger impedances."""
         pass
 
     @property
     @abstractmethod
-    def external_range(self) -> units.VoltageRange | ExternalTriggerRange:
+    def external_range(self) -> VoltageRange | ExternalTriggerRange:
         """Voltage range for external triggers."""
         pass
     
     @external_range.setter
     @abstractmethod
-    def external_range(self, range: units.VoltageRange | ExternalTriggerRange):
+    def external_range(self, range: VoltageRange | ExternalTriggerRange):
         """Set the voltage range for external triggers.
         
         Must match one of the options provided by `external_range_options`.
@@ -622,7 +630,7 @@ class Trigger(ABC):
 
     @property
     @abstractmethod
-    def external_range_options(self) -> Collection[units.VoltageRange | ExternalTriggerRange]:
+    def external_range_options(self) -> Collection[VoltageRange | ExternalTriggerRange]:
         """Set of available external trigger voltage ranges."""
         pass
 
@@ -656,7 +664,7 @@ class Acquire(ABC):
 
     @property
     @abstractmethod
-    def trigger_delay_range(self) -> units.IntRange:
+    def trigger_delay_range(self) -> IntRange:
         """Valid delay range (inclusive) for `trigger_delay`."""
         pass
 
@@ -772,13 +780,13 @@ class Acquire(ABC):
         pass
 
     @abstractmethod
-    def get_next_completed_buffer(self, acq_buffer: "AcquisitionProduct", timeout: units.Time | None):
+    def get_next_completed_buffer(self, acq_buffer: "AcquisitionProduct", timeout: Time | None):
         """Retrieve the next completed data buffer.
 
         Args:
             acq_buffer (AcquisitionProduct): Pre-allocated acquisition buffer to 
             copy completed digitizer buffer
-            timeout (units.Time or None): Time to wait for complete buffer before raising an error
+            timeout (Time or None): Time to wait for complete buffer before raising an error
         """
         pass
 
@@ -887,7 +895,7 @@ class Digitizer(HardwareInterface):
 
     @property
     @abstractmethod
-    def data_range(self) -> units.IntRange:
+    def data_range(self) -> IntRange:
         """
         Returns the range of values returned by the digitizer 
         

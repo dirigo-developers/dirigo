@@ -6,7 +6,7 @@ from typing import Any
 import numpy as np
 import platformdirs as pd
 
-from dirigo.components import units
+from dirigo.quantity import Angle, Length
 
 
 def config_path(ensure_exists: bool = True) -> Path:
@@ -51,7 +51,7 @@ def load_scanner_calibration(
 
 
 def load_line_distortion_calibration(
-    line_width: units.Position | None, name: str = "raster"
+    line_width: Length | None, name: str = "raster"
 ) -> tuple[float, float]:
 
     file_path = config_path() / "optics" / f"{name}_line_distortion_calibration.csv"
@@ -71,27 +71,27 @@ def load_line_distortion_calibration(
     return (coefs[0], coefs[2])  # use only the magnitude and quadratic distortion
 
 
-def load_stage_scanner_angle(path: Path | None = None) -> units.Angle:
+def load_stage_scanner_angle(path: Path | None = None) -> Angle:
     if path is None:
         path = config_path() / "optics/stage_scanner_angle.csv"
 
     try:
         data = np.loadtxt(path, delimiter=",", dtype=np.float64, skiprows=1)
-        return units.Angle(float(data))
+        return Angle(float(data))
     except FileNotFoundError:
         # If not calibrated, then return 0 angle (no error axis error)
-        return units.Angle("0 deg")
+        return Angle("0 deg")
 
 
-def load_stage_camera_angle(path: Path | None = None) -> units.Angle:
+def load_stage_camera_angle(path: Path | None = None) -> Angle:
     if path is None:
         path = config_path() / "optics/stage_camera_angle.csv"
     try:
         data = np.loadtxt(path, delimiter=",", dtype=np.float64, skiprows=1)
-        return units.Angle(float(data))
+        return Angle(float(data))
     except FileNotFoundError:
         # If not calibrated, then return 0 angle (no error axis error)
-        return units.Angle("0 deg")
+        return Angle("0 deg")
 
 
 def load_signal_offset(path: Path | None = None) -> np.ndarray:
@@ -104,7 +104,7 @@ def load_signal_offset(path: Path | None = None) -> np.ndarray:
 
 
 def load_line_gradient_calibration(
-    line_width: units.Position, name: str = "raster"
+    line_width: Length, name: str = "raster"
 ) -> tuple:
     """
     Returns polynomial coefficients describing the intensity gradient across the line.
@@ -139,7 +139,7 @@ def load_line_gradient_calibration(
 
 
 def load_laser_intensity_calibration(
-    wavelength: units.Position | None = None,
+    wavelength: Length | None = None,
 ) -> tuple[float, float]:
 
     file_path = config_path() / "laser" / "laser_intensity_calibration.csv"

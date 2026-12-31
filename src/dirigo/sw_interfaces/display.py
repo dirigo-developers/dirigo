@@ -6,7 +6,7 @@ import queue
 
 import numpy as np
 
-from dirigo.components.units import IntRange
+from dirigo.quantity import IntRange
 from dirigo.sw_interfaces.worker import Worker, Product
 from dirigo.sw_interfaces.acquisition import Acquisition
 from dirigo.sw_interfaces.processor import Processor
